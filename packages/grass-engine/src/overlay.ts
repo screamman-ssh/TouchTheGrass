@@ -125,6 +125,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     fade: 0.5,
     flowerEvery: 26,
     pointer: 'window',
+    windSpeed: state.settings.wind,
     reducedMotion: reduced,
     plots: overlayPlots(state),
     mode: modeOf(state),
@@ -532,6 +533,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
       if (!next.meta.reminderDue) reminderHidden = false;
       else if (!prev.meta.reminderDue) reminderHidden = false;
       engine.setColumns(next.grassState.columns);
+      engine.setWind(next.settings.wind);
       engine.setPlots(overlayPlots(next));
       renderAll();
     },

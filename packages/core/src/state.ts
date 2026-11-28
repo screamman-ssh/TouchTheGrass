@@ -12,7 +12,15 @@ import { dayKey } from './dates';
 import { advanceFlowers, applyNeglect, awardSeed, emptyGarden, emptyPlot, plant, water } from './garden';
 import { emptyColumns, growColumns, mowRange, openTimeFromGap, pullPatch, resample } from './growth';
 import { bumpDay, prune } from './stats';
-import type { Locale, Settings, Tool, TtgState } from './types';
+import {
+  DEFAULT_WIND,
+  WIND_SPEEDS,
+  type Locale,
+  type Settings,
+  type Tool,
+  type TtgState,
+  type WindSpeed,
+} from './types';
 
 export function defaultLocale(lang?: string): Locale {
   return lang && lang.toLowerCase().startsWith('th') ? 'th' : 'en';
@@ -26,6 +34,7 @@ export function defaultSettings(lang?: string): Settings {
     overlayEnabled: true,
     excludedHosts: [],
     locale: defaultLocale(lang),
+    wind: DEFAULT_WIND,
   };
 }
 
@@ -62,7 +71,7 @@ export function normalize(raw: Partial<TtgState> | undefined, now: number, lang?
     id: i,
   }));
   return {
-    settings: { ...d.settings, ...(raw.settings ?? {}) },
+    settings: sanitizeSettings({ ...d.settings, ...(raw.settings ?? {}) }),
     grassState: {
       ...d.grassState,
       ...(raw.grassState ?? {}),
@@ -221,6 +230,7 @@ export function sanitizeSettings(x: Settings): Settings {
       ? [...new Set(x.excludedHosts.map(normalizeHost).filter(Boolean) as string[])].sort()
       : [],
     locale: x.locale === 'th' ? 'th' : 'en',
+    wind: (WIND_SPEEDS as readonly string[]).includes(x.wind) ? (x.wind as WindSpeed) : DEFAULT_WIND,
   };
 }
 

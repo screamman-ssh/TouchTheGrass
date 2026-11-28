@@ -3,9 +3,10 @@
  * imageSmoothingEnabled = false. Ported from the portfolio-site GrassOverlay and extended so the grass
  * grows from a ground strip to the full viewport, driven by a stored column height field.
  */
-import { FLOWER_KINDS, MOW_FLOOR, type FlowerKind, type PlotStatus } from '@ttg/core';
+import { FLOWER_KINDS, MOW_FLOOR, type FlowerKind, type PlotStatus, type WindSpeed } from '@ttg/core';
 import { PIXEL, springStep, targetPose, windAt } from './physics';
 import { hexRgba, plantPixels } from './sprites';
+import { bladeGrowthTraits, bladeProgress, hash01 } from './vary';
 
 type RGBA = [number, number, number, number];
 const DIRT_H = 2;
@@ -59,6 +60,8 @@ export interface GrassOptions {
   flowerEvery?: number;
   bees?: number;
   wind?: boolean;
+  /** Sway speed from settings. Off is still. Ignored when `wind` is false. */
+  windSpeed?: WindSpeed;
   fade?: number;
   reducedMotion?: boolean;
   /** 'window' tracks the pointer on window (works while the canvas ignores clicks). */
@@ -81,6 +84,8 @@ interface Blade {
   phase: number;
   lean: number;
   flat: number;
+  delay: number;
+  power: number;
 }
 interface WildFlower {
   x: number;
@@ -116,11 +121,6 @@ function rngFor(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function hash01(x: number, salt: number) {
-  let n = Math.imul((x + 1) ^ (salt * 131), 374761393);
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-}
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export interface GrassEngine {
@@ -129,6 +129,7 @@ export interface GrassEngine {
   setMode(mode: EngineMode): void;
   setPointer(cssX: number | null, cssY?: number): void;
   setReducedMotion(r: boolean): void;
+  setWind(wind: WindSpeed): void;
   /** Tool gestures, in CSS px relative to the canvas. */
   mowAt(cssX: number, prevCssX?: number): void;
   pullAt(cssX: number): void;
@@ -149,6 +150,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     flowerEvery: 30,
     bees: 2,
     wind: true,
+    windSpeed: 'gentle',
     fade: 0.5,
     reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     plots: [],
@@ -157,6 +159,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     ...options,
   };
   let reduced = o.reducedMotion;
+  let windSpeed: WindSpeed = o.windSpeed ?? 'gentle';
   let columns: number[] = o.columns ?? new Array(64).fill(o.coverage);
   const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true })!;
   canvas.style.imageRendering = 'pixelated';
@@ -225,14 +228,18 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       const tuft = 2 + ((rng() * 2) | 0);
       for (let k = 0; k < tuft; k++) {
         const bx = x + k - ((tuft - 1) >> 1);
+        const u = rng();
+        const g = bladeGrowthTraits(bx, u, o.seed);
         blades.push({
           x: bx,
-          u: rng(),
+          u,
           side: rng() > 0.5 ? 1 : -1,
           tone: (rng() * 3) | 0,
           phase: bx * 0.09 + rng() * 0.9,
           lean: 0,
           flat: 0,
+          delay: g.delay,
+          power: g.power,
         });
       }
       x += tuft + (rng() < 0.35 ? 1 : 0);
@@ -260,7 +267,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   /** Blade height in world px. Young grass is even; as it grows a short meadow, a mid layer and a few
    * tall reeds split out so the upper half stays mostly see-through. */
   function bladeH(b: Blade) {
-    const c = colH(b.x);
+    const c = bladeProgress(colH(b.x), b);
     if (c <= 0.003) return 0;
     const u = b.u;
     const even = 0.45 + 0.55 * (1 - u);
@@ -307,7 +314,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     }
   }
   const bump = (y: number) => (ptr ? Math.max(0, 1 - Math.abs(y - ptr.y) / 18) : 0);
-  const wind = (phase: number) => (o.wind ? windAt(tick, phase, reduced) : 0);
+  const wind = (phase: number) => (o.wind ? windAt(tick, phase, reduced, windSpeed) : 0);
 
   function drawPlots() {
     for (const p of o.plots) {
@@ -463,7 +470,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   }
   function needsFrames() {
     if (o.still) return parts.length > 0;
-    if (!reduced && o.wind) return true;
+    if (!reduced && o.wind && windSpeed !== 'off') return true;
     if (parts.length) return true;
     // reduced motion: keep going only while springs settle
     return blades.some((b) => b.lean !== 0 || b.flat !== 0) || ptr !== null;
@@ -548,6 +555,14 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     setReducedMotion(r) {
       reduced = r;
       start();
+    },
+    setWind(w) {
+      windSpeed = w;
+      start();
+      if (o.still || w === 'off') {
+        step(1);
+        draw();
+      }
     },
     mowAt(cssX, prevCssX) {
       const x = cssX / PIXEL;

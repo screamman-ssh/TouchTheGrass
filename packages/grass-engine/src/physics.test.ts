@@ -7,6 +7,7 @@ import {
   targetPose,
   windAt,
   SPRING_STIFFNESS,
+  WIND_PRESETS,
 } from './physics';
 
 describe('grass physics', () => {
@@ -38,8 +39,23 @@ describe('grass physics', () => {
     expect(springStep(0, 1, true)).toBe(1);
   });
 
-  it('wind stays within amplitude and stops with reduced motion', () => {
-    for (let t = 0; t < 200; t += 7) expect(Math.abs(windAt(t, 0.3))).toBeLessThanOrEqual(1);
+  it('wind stays within amplitude and stops with reduced motion or Wind: Off', () => {
+    for (const wind of ['calm', 'gentle', 'breezy'] as const) {
+      const cap = WIND_PRESETS[wind].amplitude;
+      for (let t = 0; t < 200; t += 7)
+        expect(Math.abs(windAt(t, 0.3, false, wind))).toBeLessThanOrEqual(cap + 1e-9);
+    }
     expect(windAt(42, 1, true)).toBe(0);
+    expect(windAt(42, 1, false, 'off')).toBe(0);
+  });
+
+  it('Gentle is slower than Breezy, and both are slower than the original 0.054 port', () => {
+    expect(WIND_PRESETS.gentle.speed).toBeLessThan(WIND_PRESETS.breezy.speed);
+    expect(WIND_PRESETS.breezy.speed).toBeLessThan(0.054);
+    expect(WIND_PRESETS.calm.speed).toBeLessThan(WIND_PRESETS.gentle.speed);
+    // Advance until Breezy completes a quarter-cycle; Gentle should still be earlier in its cycle.
+    const q = Math.PI / 2 / WIND_PRESETS.breezy.speed;
+    expect(windAt(q, 0, false, 'breezy')).toBeCloseTo(WIND_PRESETS.breezy.amplitude, 5);
+    expect(Math.abs(windAt(q, 0, false, 'gentle'))).toBeLessThan(WIND_PRESETS.gentle.amplitude * 0.8);
   });
 });

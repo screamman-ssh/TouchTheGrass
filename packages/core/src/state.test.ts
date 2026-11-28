@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { dayKey } from './dates';
 import { streak } from './stats';
-import { defaultState, isQualifyingBreak, reduce, tick } from './state';
+import {
+  defaultSettings,
+  defaultState,
+  isQualifyingBreak,
+  normalize,
+  reduce,
+  sanitizeSettings,
+  tick,
+} from './state';
 
 const T0 = new Date(2026, 10, 28, 9, 0).getTime();
 const openFor = (minutes: number, s = defaultState(T0)) => {
@@ -72,5 +80,17 @@ describe('breaks and stats', () => {
     );
     expect(s.settings.growthMinutesToFull).toBe(15);
     expect(s.settings.reminderMinutes).toBe(60);
+  });
+
+  it('defaults wind to gentle and clamps unknown values', () => {
+    expect(defaultSettings().wind).toBe('gentle');
+    expect(defaultState(T0).settings.wind).toBe('gentle');
+    expect(sanitizeSettings({ ...defaultSettings(), wind: 'calm' }).wind).toBe('calm');
+    expect(sanitizeSettings({ ...defaultSettings(), wind: 'off' }).wind).toBe('off');
+    expect(sanitizeSettings({ ...defaultSettings(), wind: 'breezy' }).wind).toBe('breezy');
+    expect(sanitizeSettings({ ...defaultSettings(), wind: 'gale' as never }).wind).toBe('gentle');
+    const next = reduce(defaultState(T0), { type: 'updateSettings', patch: { wind: 'off' } }, T0);
+    expect(next.settings.wind).toBe('off');
+    expect(normalize({ settings: { wind: 'nope' } } as never, T0).settings.wind).toBe('gentle');
   });
 });

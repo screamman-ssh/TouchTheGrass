@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { WindSpeed } from '@ttg/core';
   import { createGrass, type GrassEngine, type OverlayPlot } from '@ttg/grass-engine';
 
   interface Props {
@@ -11,6 +12,7 @@
     bees?: number;
     pointer?: 'window' | { x: number; y: number } | null;
     still?: boolean;
+    wind?: WindSpeed;
     plots?: OverlayPlot[];
     label?: string;
   }
@@ -23,6 +25,7 @@
     bees = 1,
     pointer = null,
     still = false,
+    wind = 'gentle' as WindSpeed,
     plots = [],
     label,
   }: Props = $props();
@@ -39,6 +42,7 @@
       bees,
       pointer,
       still,
+      windSpeed: wind,
       plots,
     });
     return () => engine?.destroy();
@@ -47,6 +51,9 @@
   $effect(() => {
     const c = columns ?? new Array(64).fill(coverage);
     engine?.setColumns(c);
+  });
+  $effect(() => {
+    engine?.setWind(wind);
   });
 </script>
 

@@ -67,7 +67,14 @@
   </div>
 
   <div class="glass" role="img" aria-label="{t('pop.grass')} {pct}% · {t(`cov.${coverageWord(cov)}`)}">
-    <Grass columns={state.grassState.columns} seed={21} fade={0.35} flowerEvery={14} bees={1} />
+    <Grass
+      columns={state.grassState.columns}
+      seed={21}
+      fade={0.35}
+      flowerEvery={14}
+      bees={1}
+      wind={state.settings.wind}
+    />
     <div class="big">{pct}%</div>
     <div class="lvl">{t(`cov.${coverageWord(cov)}`)}</div>
   </div>

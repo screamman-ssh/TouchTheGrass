@@ -2,14 +2,25 @@
  * Cursor parting, wind and spring stepping — the portfolio-site grassPhysics model (SPEC §10).
  * All distances are in world pixels (1 world px = PIXEL CSS px).
  */
+import { type WindSpeed } from '@ttg/core';
+
 export const PIXEL = 5;
 export const APPROACH_RADIUS = 12;
 export const CONTACT_RADIUS = 5;
 export const SPRING_STIFFNESS = 0.22;
-export const WIND_AMPLITUDE = 1;
+/** Default (Gentle) amplitude. The original port used 1. */
+export const WIND_AMPLITUDE = 0.65;
 export const MAX_APPROACH_LEAN = 1.5;
 export const MAX_CONTACT_LEAN = 2;
-export const WIND_SPEED = 0.054;
+/** Default (Gentle) radians per frame. The original port used 0.054 (~2.7× faster). */
+export const WIND_SPEED = 0.02;
+/** Speed and amplitude for each stored wind setting. */
+export const WIND_PRESETS: Record<WindSpeed, { speed: number; amplitude: number }> = {
+  off: { speed: 0, amplitude: 0 },
+  calm: { speed: 0.01, amplitude: 0.4 },
+  gentle: { speed: WIND_SPEED, amplitude: WIND_AMPLITUDE },
+  breezy: { speed: 0.04, amplitude: 0.95 },
+};
 /** Lean gain so the parting reads at full-viewport scale (blades are much taller than the portfolio strip). */
 export const LEAN_GAIN = 1.9;
 
@@ -50,7 +61,9 @@ export function springStep(cur: number, target: number, reduced = false, k = SPR
   return Math.abs(target - next) < 1e-3 ? target : next;
 }
 
-/** Sine wind offset for a blade phase at frame `tick`. Zero with reduced motion. */
-export function windAt(tick: number, phase: number, reduced = false): number {
-  return reduced ? 0 : Math.sin(tick * WIND_SPEED + phase) * WIND_AMPLITUDE;
+/** Sine wind offset for a blade phase at frame `tick`. Zero with reduced motion or Wind: Off. */
+export function windAt(tick: number, phase: number, reduced = false, wind: WindSpeed = 'gentle'): number {
+  if (reduced || wind === 'off') return 0;
+  const p = WIND_PRESETS[wind] ?? WIND_PRESETS.gentle;
+  return Math.sin(tick * p.speed + phase) * p.amplitude;
 }

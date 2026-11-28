@@ -2,6 +2,10 @@ import type { FlowerKind } from './constants';
 
 export type Locale = 'en' | 'th';
 export type Tool = 'off' | 'scissors' | 'hand' | 'can';
+/** How strongly the meadow sways. Off is still. Default is Gentle (slower than the original port). */
+export const WIND_SPEEDS = ['off', 'calm', 'gentle', 'breezy'] as const;
+export type WindSpeed = (typeof WIND_SPEEDS)[number];
+export const DEFAULT_WIND: WindSpeed = 'gentle';
 
 export interface Settings {
   growthMinutesToFull: number;
@@ -10,6 +14,8 @@ export interface Settings {
   overlayEnabled: boolean;
   excludedHosts: string[];
   locale: Locale;
+  /** Sway speed of the grass. Off keeps the meadow still. */
+  wind: WindSpeed;
 }
 
 export interface GrassState {

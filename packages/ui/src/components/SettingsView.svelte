@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { normalizeHost, type Action, type Settings, type Translate, type TtgState } from '@ttg/core';
+  import {
+    normalizeHost,
+    WIND_SPEEDS,
+    type Action,
+    type Settings,
+    type Translate,
+    type TtgState,
+    type WindSpeed,
+  } from '@ttg/core';
   import Spr from './Spr.svelte';
   import Grass from './Grass.svelte';
   import Toggle from './Toggle.svelte';
@@ -23,6 +31,12 @@
     [20, 'set.fast'],
   ];
   const reminderSteps = [10, 15, 20, 30, 45, 60];
+  const windKeys: Record<WindSpeed, 'set.windOff' | 'set.windCalm' | 'set.windGentle' | 'set.windBreezy'> = {
+    off: 'set.windOff',
+    calm: 'set.windCalm',
+    gentle: 'set.windGentle',
+    breezy: 'set.windBreezy',
+  };
   const fill = (v: number, lo: number, hi: number) => `${((v - lo) / (hi - lo)) * 100}%`;
   // knee-high ≈ 50% coverage
   const kneeMin = $derived(Math.round(s.growthMinutesToFull * 0.5));
@@ -83,7 +97,31 @@
         {/each}
       </div>
       <p class="hint">{t('set.growHint', { n: kneeMin })}</p>
-      <div class="prev"><Grass coverage={0.5} seed={9} fade={0.2} flowerEvery={18} bees={0} still /></div>
+      <div class="setrow" style="margin-top:12px">
+        <span class="l">{t('set.wind')}</span>
+        <div class="seg" role="group" aria-label={t('set.wind')}>
+          {#each WIND_SPEEDS as w}
+            <button
+              type="button"
+              class:on={s.wind === w}
+              aria-pressed={s.wind === w}
+              onclick={() => set({ wind: w })}>{t(windKeys[w])}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <p class="hint">{t('set.windHint')}</p>
+      <div class="prev">
+        <Grass
+          coverage={0.5}
+          seed={9}
+          fade={0.2}
+          flowerEvery={18}
+          bees={0}
+          wind={s.wind}
+          still={s.wind === 'off' || reduced}
+        />
+      </div>
     </section>
 
     <section class="card pxb">
