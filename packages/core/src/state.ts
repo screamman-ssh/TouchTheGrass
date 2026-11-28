@@ -1,0 +1,250 @@
+import {
+  BREAK_CARE_MS,
+  BREAK_COVERAGE_DROP,
+  FLOWER_KINDS,
+  GRASS_COLUMNS,
+  MINUTE,
+  SCHEMA_VERSION,
+  SNOOZE_MS,
+  type FlowerKind,
+} from './constants';
+import { dayKey } from './dates';
+import { advanceFlowers, applyNeglect, awardSeed, emptyGarden, emptyPlot, plant, water } from './garden';
+import { emptyColumns, growColumns, mowRange, openTimeFromGap, pullPatch, resample } from './growth';
+import { bumpDay, prune } from './stats';
+import type { Locale, Settings, Tool, TtgState } from './types';
+
+export function defaultLocale(lang?: string): Locale {
+  return lang && lang.toLowerCase().startsWith('th') ? 'th' : 'en';
+}
+
+export function defaultSettings(lang?: string): Settings {
+  return {
+    growthMinutesToFull: 40,
+    reminderMinutes: 20,
+    reminderEnabled: true,
+    overlayEnabled: true,
+    excludedHosts: [],
+    locale: defaultLocale(lang),
+  };
+}
+
+export function defaultState(now: number, lang?: string): TtgState {
+  return {
+    settings: defaultSettings(lang),
+    grassState: { columns: emptyColumns(), updatedAt: now },
+    garden: emptyGarden(),
+    statsDaily: {},
+    meta: {
+      schemaVersion: SCHEMA_VERSION,
+      installedAt: now,
+      lastTickAt: now,
+      reminderOpenMs: 0,
+      lastReminderAt: 0,
+      reminderDue: false,
+      pendingRewards: 0,
+      lastAwayStartedAt: 0,
+      tool: 'off',
+      seed: null,
+    },
+  };
+}
+
+/** Fill in missing fields from storage (older or partial data). */
+export function normalize(raw: Partial<TtgState> | undefined, now: number, lang?: string): TtgState {
+  const d = defaultState(now, lang);
+  if (!raw) return d;
+  const garden = { ...d.garden, ...(raw.garden ?? {}) };
+  garden.seeds = { ...d.garden.seeds, ...(raw.garden?.seeds ?? {}) };
+  garden.plots = d.garden.plots.map((p, i) => ({
+    ...emptyPlot(i),
+    ...(raw.garden?.plots?.[i] ?? {}),
+    id: i,
+  }));
+  return {
+    settings: { ...d.settings, ...(raw.settings ?? {}) },
+    grassState: {
+      ...d.grassState,
+      ...(raw.grassState ?? {}),
+      columns: resample(raw.grassState?.columns ?? d.grassState.columns, GRASS_COLUMNS),
+    },
+    garden,
+    statsDaily: raw.statsDaily ?? {},
+    meta: { ...d.meta, ...(raw.meta ?? {}), schemaVersion: SCHEMA_VERSION },
+  };
+}
+
+/**
+ * The background clock. Applies elapsed open time (grass growth, reminder, browser minutes) and
+ * away time (flowers), plus daily wilt/loss. Call on every alarm and on startup / wake.
+ * `browserJustStarted` forces the whole gap to count as closed time.
+ */
+export function tick(s: TtgState, now: number, browserJustStarted = false): TtgState {
+  const gap = now - s.meta.lastTickAt;
+  const { openMs, awayMs } = browserJustStarted
+    ? { openMs: 0, awayMs: Math.max(0, gap) }
+    : openTimeFromGap(gap);
+  const today = dayKey(now);
+
+  const next: TtgState = { ...s, meta: { ...s.meta, lastTickAt: now } };
+  if (openMs > 0) {
+    next.grassState = {
+      columns: growColumns(s.grassState.columns, openMs, s.settings.growthMinutesToFull),
+      updatedAt: now,
+    };
+    next.statsDaily = bumpDay(next.statsDaily, today, { browserMinutes: openMs / MINUTE });
+    const reminderOpenMs = s.meta.reminderOpenMs + openMs;
+    const due =
+      s.meta.reminderDue ||
+      (s.settings.reminderEnabled && reminderOpenMs >= s.settings.reminderMinutes * MINUTE);
+    next.meta = {
+      ...next.meta,
+      reminderOpenMs,
+      reminderDue: due,
+      lastReminderAt: due && !s.meta.reminderDue ? now : s.meta.lastReminderAt,
+    };
+  }
+  if (awayMs > 0) {
+    next.garden = advanceFlowers(next.garden, awayMs);
+    next.meta = { ...next.meta, lastAwayStartedAt: s.meta.lastTickAt };
+  }
+  next.garden = applyNeglect(next.garden, today);
+  next.statsDaily = prune(next.statsDaily, today);
+  return next;
+}
+
+export type Action =
+  | { type: 'setTool'; tool: Tool }
+  | { type: 'setSeed'; seed: FlowerKind | null }
+  | { type: 'mow'; from: number; to: number }
+  | { type: 'pull'; center: number; radius: number }
+  | { type: 'water'; plotId: number }
+  | { type: 'waterAll' }
+  | { type: 'plant'; plotId: number; kind: FlowerKind }
+  | { type: 'careTime'; ms: number; tool: Tool }
+  | { type: 'break' }
+  | { type: 'claimReward'; kind: FlowerKind }
+  | { type: 'dismissReminder' }
+  | { type: 'snoozeReminder' }
+  | { type: 'updateSettings'; patch: Partial<Settings> }
+  | { type: 'setExcluded'; host: string; excluded: boolean }
+  | { type: 'reset' };
+
+/** Pure reducer for every user action. The background worker is the only writer. */
+export function reduce(s: TtgState, a: Action, now: number): TtgState {
+  const today = dayKey(now);
+  switch (a.type) {
+    case 'setTool':
+      return { ...s, meta: { ...s.meta, tool: a.tool, seed: a.tool === 'off' ? s.meta.seed : null } };
+    case 'setSeed':
+      return { ...s, meta: { ...s.meta, seed: a.seed, tool: a.seed ? 'off' : s.meta.tool } };
+    case 'mow':
+      return { ...s, grassState: { ...s.grassState, columns: mowRange(s.grassState.columns, a.from, a.to) } };
+    case 'pull':
+      return {
+        ...s,
+        grassState: { ...s.grassState, columns: pullPatch(s.grassState.columns, a.center, a.radius) },
+        statsDaily: bumpDay(s.statsDaily, today, { pullCount: 1 }),
+      };
+    case 'water':
+      return { ...s, garden: water(s.garden, a.plotId, today) };
+    case 'waterAll':
+      return {
+        ...s,
+        garden: s.garden.plots.reduce((g, p) => water(g, p.id, today), s.garden),
+      };
+    case 'plant': {
+      const garden = plant(s.garden, a.plotId, a.kind, now, today);
+      const left = garden.seeds[a.kind] ?? 0;
+      return { ...s, garden, meta: { ...s.meta, seed: left > 0 ? s.meta.seed : null } };
+    }
+    case 'careTime':
+      return a.tool === 'scissors'
+        ? { ...s, statsDaily: bumpDay(s.statsDaily, today, { mowSeconds: Math.round(a.ms / 1000) }) }
+        : s;
+    case 'break':
+      return {
+        ...s,
+        statsDaily: bumpDay(s.statsDaily, today, { breaks: 1 }),
+        meta: {
+          ...s.meta,
+          pendingRewards: Math.min(3, s.meta.pendingRewards + 1),
+          reminderDue: false,
+          reminderOpenMs: 0,
+        },
+      };
+    case 'claimReward': {
+      if (s.meta.pendingRewards <= 0) return s;
+      const { garden, awarded } = awardSeed(s.garden, a.kind);
+      return {
+        ...s,
+        garden,
+        statsDaily: awarded ? bumpDay(s.statsDaily, today, { seedsEarned: awarded }) : s.statsDaily,
+        meta: { ...s.meta, pendingRewards: s.meta.pendingRewards - 1 },
+      };
+    }
+    case 'dismissReminder':
+      return { ...s, meta: { ...s.meta, reminderDue: false, reminderOpenMs: 0 } };
+    case 'snoozeReminder':
+      return {
+        ...s,
+        meta: {
+          ...s.meta,
+          reminderDue: false,
+          reminderOpenMs: Math.max(0, s.settings.reminderMinutes * MINUTE - SNOOZE_MS),
+        },
+      };
+    case 'updateSettings':
+      return { ...s, settings: sanitizeSettings({ ...s.settings, ...a.patch }) };
+    case 'setExcluded': {
+      const host = normalizeHost(a.host);
+      if (!host) return s;
+      const set = new Set(s.settings.excludedHosts);
+      if (a.excluded) set.add(host);
+      else set.delete(host);
+      return { ...s, settings: { ...s.settings, excludedHosts: [...set].sort() } };
+    }
+    case 'reset':
+      return { ...defaultState(now, s.settings.locale), settings: s.settings };
+  }
+}
+
+export function sanitizeSettings(x: Settings): Settings {
+  const num = (v: unknown, lo: number, hi: number, d: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
+  return {
+    growthMinutesToFull: num(x.growthMinutesToFull, 15, 120, 40),
+    reminderMinutes: num(x.reminderMinutes, 5, 60, 20),
+    reminderEnabled: !!x.reminderEnabled,
+    overlayEnabled: !!x.overlayEnabled,
+    excludedHosts: Array.isArray(x.excludedHosts)
+      ? [...new Set(x.excludedHosts.map(normalizeHost).filter(Boolean) as string[])].sort()
+      : [],
+    locale: x.locale === 'th' ? 'th' : 'en',
+  };
+}
+
+export function normalizeHost(h: string): string | null {
+  let v = (h || '').trim().toLowerCase();
+  if (!v) return null;
+  try {
+    if (v.includes('://')) v = new URL(v).hostname;
+  } catch {
+    return null;
+  }
+  v = v.replace(/^www\./, '').replace(/\/.*$/, '');
+  return /^[a-z0-9.-]+(:\d+)?$/.test(v) ? v : null;
+}
+
+export function isExcluded(settings: Settings, hostname: string): boolean {
+  const h = normalizeHost(hostname);
+  if (!h) return false;
+  return settings.excludedHosts.some((e) => h === e || h.endsWith('.' + e));
+}
+
+/** Break tracking for a single care session (content-script side). */
+export function isQualifyingBreak(careMs: number, coverageBefore: number, coverageAfter: number): boolean {
+  return careMs >= BREAK_CARE_MS || coverageBefore - coverageAfter >= BREAK_COVERAGE_DROP;
+}
+
+export { FLOWER_KINDS };

@@ -1,0 +1,82 @@
+import { GRASS_COLUMNS, MAX_OPEN_GAP_MS, MINUTE, MOW_FLOOR, PULL_FLOOR } from './constants';
+
+export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+
+export function emptyColumns(n = GRASS_COLUMNS): number[] {
+  return new Array(n).fill(0);
+}
+
+/**
+ * How much of the wall-clock gap since the last tick counts as browser-open time.
+ * The background clock ticks every 30 s while the browser runs. A longer gap means the browser
+ * was closed, or the machine slept / suspended the process: that time is not open time, so the
+ * grass freezes. (Assumption for SPEC §13: machine sleep counts as closed.)
+ */
+export function openTimeFromGap(
+  gapMs: number,
+  maxGapMs = MAX_OPEN_GAP_MS,
+): { openMs: number; awayMs: number } {
+  if (!Number.isFinite(gapMs) || gapMs <= 0) return { openMs: 0, awayMs: 0 };
+  if (gapMs <= maxGapMs) return { openMs: gapMs, awayMs: 0 };
+  return { openMs: 0, awayMs: gapMs };
+}
+
+/** Linear growth: from 0 to full in `minutesToFull` minutes of browser-open time. */
+export function growColumns(columns: number[], openMs: number, minutesToFull: number): number[] {
+  if (openMs <= 0) return columns;
+  const delta = openMs / (Math.max(1, minutesToFull) * MINUTE);
+  return columns.map((h) => clamp01(h + delta));
+}
+
+export function coverage(columns: number[]): number {
+  if (!columns.length) return 0;
+  let s = 0;
+  for (const h of columns) s += h;
+  return s / columns.length;
+}
+
+/** Minutes of open time until the average height reaches full cover. */
+export function minutesToFullCover(columns: number[], minutesToFull: number): number {
+  return Math.max(0, (1 - coverage(columns)) * minutesToFull);
+}
+
+/** Scissors: lower every column in [from, to] (fractions of the width, 0..1) to stubble. */
+export function mowRange(columns: number[], from: number, to: number, floor = MOW_FLOOR): number[] {
+  const n = columns.length;
+  const a = Math.max(0, Math.floor(Math.min(from, to) * n));
+  const b = Math.min(n - 1, Math.ceil(Math.max(from, to) * n));
+  const out = columns.slice();
+  for (let i = a; i <= b; i++) out[i] = Math.min(out[i], floor);
+  return out;
+}
+
+/** Hand: yank a patch centred at `center` (0..1) with `radius` as a fraction of the width. */
+export function pullPatch(columns: number[], center: number, radius: number): number[] {
+  const n = columns.length;
+  const c = center * n;
+  const r = Math.max(1, radius * n);
+  const out = columns.slice();
+  for (let i = Math.max(0, Math.floor(c - r)); i <= Math.min(n - 1, Math.ceil(c + r)); i++) {
+    out[i] = PULL_FLOOR;
+  }
+  return out;
+}
+
+/** Resample a height field to a different column count (e.g. after a schema change). */
+export function resample(columns: number[], n: number): number[] {
+  if (columns.length === n) return columns.slice();
+  if (!columns.length) return emptyColumns(n);
+  const out = new Array(n);
+  for (let i = 0; i < n; i++)
+    out[i] = columns[Math.min(columns.length - 1, Math.floor((i / n) * columns.length))];
+  return out;
+}
+
+export type CoverageWord = 'bare' | 'ankle' | 'knee' | 'waist' | 'full';
+export function coverageWord(c: number): CoverageWord {
+  if (c < 0.1) return 'bare';
+  if (c < 0.35) return 'ankle';
+  if (c < 0.65) return 'knee';
+  if (c < 0.95) return 'waist';
+  return 'full';
+}
