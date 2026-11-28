@@ -45,15 +45,17 @@ const nav = [
       <a class="brand" href={base}
         ><img class="spr-img" src={tuft} width="32" height="32" alt="" />TouchTheGrass</a
       >
-      <nav>
-        {
-          nav.map(([key, href]) => (
-            <a href={href} aria-current={active === key ? 'page' : undefined} data-i18n={`nav.${key}`}>
-              {s(`nav.${key}`)}
-            </a>
-          ))
-        }
-      </nav>
+      {
+        active !== 'home' && (
+          <nav>
+            {nav.map(([key, href]) => (
+              <a href={href} aria-current={active === key ? 'page' : undefined} data-i18n={`nav.${key}`}>
+                {s(`nav.${key}`)}
+              </a>
+            ))}
+          </nav>
+        )
+      }
       <div class="grow"></div>
       <span class="sync" id="sync" hidden
         ><span class="dot"></span><span data-i18n="sync.ok">{s('sync.ok')}</span></span
