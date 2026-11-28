@@ -1,0 +1,39 @@
+{
+  "name": "touchthegrass",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A pixel meadow grows over your browser the longer you stay. Mow it, pull it, water your garden — and take a break.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.34.6",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter extension dev",
+    "dev:firefox": "pnpm --filter extension dev:firefox",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm --filter extension --filter web run build",
+    "build:ext": "pnpm --filter extension build && pnpm --filter extension build:firefox",
+    "zip": "pnpm --filter extension zip && pnpm --filter extension zip:firefox",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "typecheck": "pnpm -r run typecheck"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.0.0",
+    "eslint-config-prettier": "^10.1.0",
+    "eslint-plugin-svelte": "^3.24.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.6.0",
+    "prettier-plugin-astro": "^0.14.1",
+    "prettier-plugin-svelte": "^3.4.0",
+    "svelte": "^5.59.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.0.0"
+  }
+}
