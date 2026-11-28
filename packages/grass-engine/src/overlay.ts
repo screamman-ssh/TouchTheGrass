@@ -1,0 +1,555 @@
+/**
+ * On-page overlay: a Shadow DOM host with the grass canvas, the tiny wooden toolbox on the dirt line,
+ * its Tools/Seeds popup, the care HUD, the tool cursor sprites and the reminder / reward cards.
+ * Vanilla DOM (no framework) so the content script stays small.
+ *
+ * Hit-testing (SPEC §5): the host and canvas are pointer-events:none in browse mode; only the toolbox,
+ * its open popup and the small cards are clickable. In care mode the canvas takes pointer events.
+ */
+import {
+  FLOWER_KINDS,
+  MAX_SEEDS,
+  coverage,
+  coverageWord,
+  dayKey,
+  isQualifyingBreak,
+  kindKey,
+  plotStatus,
+  plotX,
+  totalSeeds,
+  translator,
+  MINUTE,
+  type Action,
+  type FlowerKind,
+  type Tool,
+  type TtgState,
+} from '@ttg/core';
+import { createGrass, type EngineMode, type GrassEngine, type OverlayPlot } from './engine';
+import { TOOL_META, spriteDataURL, toolSprite } from './sprites';
+
+export interface OverlayOptions {
+  /** Design-token + overlay CSS, injected into the shadow root. */
+  css: string;
+  state: TtgState;
+  onAction: (a: Action) => void;
+  openGarden?: () => void;
+  reducedMotion?: boolean;
+  /** Container to attach the host to (default document.documentElement). */
+  container?: HTMLElement;
+  /** Test hook: use an open shadow root. */
+  openShadow?: boolean;
+}
+
+export interface OverlayController {
+  update(state: TtgState): void;
+  openToolbox(): void;
+  destroy(): void;
+  readonly engine: GrassEngine;
+  readonly root: ShadowRoot;
+}
+
+const CURSOR_SCALE = 2;
+const urlCache = new Map<string, { src: string; w: number; h: number }>();
+function spr(name: string, frame = 0, scale = 3, kind: FlowerKind | null = null) {
+  const key = `${name}:${frame}:${scale}:${kind}`;
+  let hit = urlCache.get(key);
+  if (!hit) {
+    const cv = toolSprite(name, frame, { scale, kind });
+    hit = { src: spriteDataURL(cv), w: cv.width, h: cv.height };
+    urlCache.set(key, hit);
+  }
+  return hit;
+}
+function sprHTML(name: string, frame = 0, scale = 3, kind: FlowerKind | null = null) {
+  const s = spr(name, frame, scale, kind);
+  return `<img class="spr" alt="" draggable="false" src="${s.src}" width="${s.w}" height="${s.h}" style="image-rendering:pixelated">`;
+}
+const esc = (s: string) =>
+  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+function modeOf(s: TtgState): EngineMode {
+  if (s.meta.tool !== 'off') return s.meta.tool;
+  if (s.meta.seed && (s.garden.seeds[s.meta.seed] ?? 0) > 0) return 'plant';
+  return 'browse';
+}
+
+export function overlayPlots(s: TtgState, now = Date.now()): OverlayPlot[] {
+  const today = dayKey(now);
+  return s.garden.plots.map((p, i) => ({
+    id: p.id,
+    x: plotX(i, s.garden.plots.length),
+    kind: p.species,
+    stage: p.stage,
+    status: plotStatus(p, today),
+  }));
+}
+
+export function mountOverlay(opts: OverlayOptions): OverlayController {
+  let state = opts.state;
+  let t = translator(state.settings.locale);
+  const host = document.createElement('ttg-overlay');
+  host.setAttribute('aria-hidden', 'false');
+  host.style.cssText =
+    'all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:none;display:block;contain:layout style;';
+  const root = host.attachShadow({ mode: opts.openShadow ? 'open' : 'closed' });
+  const css = opts.css.replace(/:root\b/g, ':host');
+  root.innerHTML = `<style>${css}</style>
+<div class="ttg-root" lang="${state.settings.locale}">
+  <canvas class="grass"></canvas>
+  <div class="ttg-layer">
+    <button type="button" class="toolbox" aria-expanded="false"></button>
+    <div class="toolbox-pop pxb raised" role="dialog" hidden></div>
+    <div class="hud" role="status" aria-live="polite" hidden></div>
+    <section class="nudge" role="status" aria-live="polite" hidden></section>
+    <div class="tool-cursor" hidden></div>
+  </div>
+</div>`;
+  (opts.container ?? document.documentElement).appendChild(host);
+
+  const $ = <T extends Element>(sel: string) => root.querySelector(sel) as T;
+  const rootEl = $<HTMLDivElement>('.ttg-root');
+  const layer = $<HTMLDivElement>('.ttg-layer');
+  const canvas = $<HTMLCanvasElement>('canvas.grass');
+  const boxBtn = $<HTMLButtonElement>('.toolbox');
+  const pop = $<HTMLDivElement>('.toolbox-pop');
+  const hud = $<HTMLDivElement>('.hud');
+  const nudge = $<HTMLElement>('.nudge');
+  const cursor = $<HTMLDivElement>('.tool-cursor');
+
+  const reducedMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  let reduced = opts.reducedMotion ?? !!reducedMq?.matches;
+
+  const engine = createGrass(canvas, {
+    columns: state.grassState.columns,
+    seed: 21,
+    fade: 0.5,
+    flowerEvery: 26,
+    pointer: 'window',
+    reducedMotion: reduced,
+    plots: overlayPlots(state),
+    mode: modeOf(state),
+    onMow: (from, to) => opts.onAction({ type: 'mow', from, to }),
+    onPull: (center, radius) => opts.onAction({ type: 'pull', center, radius }),
+    onWater: (id) => {
+      if (id != null && !wateredThisSession.has(id)) {
+        wateredThisSession.add(id);
+        opts.onAction({ type: 'water', plotId: id });
+      }
+    },
+    onPlant: (id) => {
+      if (state.meta.seed) opts.onAction({ type: 'plant', plotId: id, kind: state.meta.seed });
+    },
+  });
+  const onReduced = () => {
+    reduced = !!reducedMq?.matches;
+    engine.setReducedMotion(reduced);
+  };
+  reducedMq?.addEventListener?.('change', onReduced);
+
+  let popOpen = false;
+  let mode: EngineMode = modeOf(state);
+  let rewardHiddenAt = -1;
+  let reminderHidden = false;
+  const wateredThisSession = new Set<number>();
+
+  // ---- care session (qualifying break: 15 s in care mode or a ≥20% cut) ----
+  let session: { start: number; cov0: number; awarded: boolean } | null = null;
+  let lastCut: { a: number; b: number } | null = null;
+  let sessionTimer: ReturnType<typeof setInterval> | undefined;
+  function startSession() {
+    if (session) return;
+    session = { start: performance.now(), cov0: coverage(state.grassState.columns), awarded: false };
+    sessionTimer = setInterval(checkSession, 250);
+  }
+  function checkSession() {
+    if (!session) return;
+    if (document.hidden) return;
+    const ms = performance.now() - session.start;
+    const cov = coverage(state.grassState.columns);
+    if (!session.awarded && isQualifyingBreak(ms, session.cov0, cov)) {
+      session.awarded = true;
+      lastCut = { a: Math.round(session.cov0 * 100), b: Math.round(cov * 100) };
+      opts.onAction({ type: 'break' });
+    }
+    renderHud();
+  }
+  function endSession() {
+    if (!session) return;
+    clearInterval(sessionTimer);
+    opts.onAction({ type: 'careTime', ms: performance.now() - session.start, tool: state.meta.tool });
+    session = null;
+    wateredThisSession.clear();
+  }
+
+  // ---- rendering ----
+  function pipIndex() {
+    if (!state.settings.overlayEnabled) return 3;
+    if (state.meta.reminderDue) return 2;
+    return mode === 'browse' ? 0 : 1;
+  }
+  function renderBox() {
+    const care = mode !== 'browse';
+    boxBtn.className = `toolbox${popOpen ? ' is-open' : ''}${care ? ' is-care' : ''}`;
+    boxBtn.setAttribute('aria-expanded', String(popOpen));
+    boxBtn.setAttribute('aria-label', popOpen ? t('box.close') : t('box.open'));
+    boxBtn.title = t('box.title');
+    boxBtn.innerHTML = `${sprHTML('toolbox', popOpen ? 2 : 0, 5)}<span class="toolbox-pip">${sprHTML('pip', pipIndex(), 2)}</span>`;
+  }
+  function renderPop() {
+    pop.hidden = !popOpen;
+    if (!popOpen) return;
+    pop.setAttribute('aria-label', t('box.title'));
+    const tool = state.meta.tool;
+    const seed = mode === 'plant' ? state.meta.seed : null;
+    const tools: [Tool, string][] = [
+      ['scissors', 'scissors'],
+      ['hand', 'hand'],
+      ['can', 'can'],
+      ['off', 'off'],
+    ];
+    const tiles = tools
+      .map(([id, s]) => {
+        const on = id === tool && !(id === 'off' && seed);
+        return `<button type="button" class="tp-tile${on ? ' on' : ''}" aria-pressed="${on}" data-tool="${id}">${sprHTML(s, 0, 3)}<span>${esc(t(`tool.${id}`))}</span></button>`;
+      })
+      .join('');
+    const seeds = FLOWER_KINDS.map((k) => {
+      const n = state.garden.seeds[k] ?? 0;
+      const on = seed === k;
+      return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${n ? '' : 'disabled'} aria-pressed="${on}" data-seed="${k}">${sprHTML('seed', 0, 4, k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
+    }).join('');
+    pop.innerHTML = `<div class="tp-head"><span>${sprHTML('toolbox', 2, 3)}</span><b class="display" style="font-size:20px">${esc(t('box.title'))}</b><button type="button" class="icon-btn tp-x" aria-label="${esc(t('box.close'))}">✕</button></div>
+<div class="tp-sec"><div class="tp-label">${esc(t('box.tools'))}</div><div class="tp-tools">${tiles}</div></div>
+<div class="tp-sec"><div class="tp-label">${esc(t('box.seeds'))} · <b>${totalSeeds(state.garden)}</b> ${esc(t('box.toPlant'))}</div><div class="tp-seeds">${seeds}</div></div>
+<p class="tp-hint">${esc(t('box.hint'))}</p>`;
+  }
+  function renderHud() {
+    const care = mode !== 'browse';
+    hud.hidden = !care;
+    if (!care) return;
+    const ms = session ? performance.now() - session.start : 0;
+    const pct = Math.min(100, Math.round((ms / 15000) * 100));
+    const done = session?.awarded;
+    const cov = Math.round(coverage(state.grassState.columns) * 100);
+    const name = mode === 'plant' ? t('tool.plant') : t(`tool.${mode as Tool}`);
+    const icon =
+      mode === 'plant'
+        ? sprHTML('seed', 0, 3, state.meta.seed)
+        : sprHTML(mode === 'can' ? 'can' : mode, 0, 2);
+    hud.innerHTML = `${icon}<div><div class="mode">${esc(name)}</div><div class="sub">${esc(t(`hud.${mode as 'scissors'}`))}</div></div>
+<div class="meter" role="img" aria-label="${esc(t('rem.grass', { n: cov }))}"><i style="width:${cov}%"></i></div>
+<div class="ring" style="--p:${done ? 100 : pct}%" aria-label="${esc(t('hud.break'))} ${done ? 15 : Math.floor(ms / 1000)}/15 s"><b>${done ? '✓' : Math.max(0, 15 - Math.floor(ms / 1000))}</b></div>
+<span class="kbd" title="${esc(t('hud.esc'))}">Esc</span>`;
+  }
+  function renderNudge() {
+    const pending = state.meta.pendingRewards;
+    if (pending > 0 && rewardHiddenAt !== pending) {
+      nudge.hidden = false;
+      nudge.className = 'nudge reward';
+      nudge.setAttribute('aria-label', t('rew.title'));
+      const full = totalSeeds(state.garden) >= MAX_SEEDS;
+      const kinds = FLOWER_KINDS.map(
+        (k) =>
+          `<button type="button" data-claim="${k}" title="${esc(t(kindKey(k)))}">${sprHTML('seed', 0, 3, k)}<span>${esc(t(kindKey(k)))}</span></button>`,
+      ).join('');
+      nudge.innerHTML = `<button type="button" class="icon-btn x" data-act="hide-reward" aria-label="${esc(t('rem.dismiss'))}" style="width:30px;height:30px">✕</button>
+<div class="row"><div class="art">${sprHTML('seed', 0, 5, 'poppy')}</div><div><h3>${esc(t('rew.title'))}</h3><p>${lastCut ? esc(t('rew.cut', lastCut)) + ' ' : ''}${esc(full ? t('rew.full') : t('rew.body'))}</p></div></div>
+${full ? '' : `<div class="kinds">${kinds}</div>`}
+<div class="actions"><button type="button" class="btn sm" data-act="garden">${esc(t('rew.garden'))}</button><button type="button" class="btn sm ghost" data-act="hide-reward">${esc(t('rew.keep'))}</button></div>`;
+      return;
+    }
+    if (state.meta.reminderDue && !reminderHidden) {
+      nudge.hidden = false;
+      nudge.className = 'nudge';
+      nudge.setAttribute('aria-label', t('rem.title'));
+      const cov = Math.round(coverage(state.grassState.columns) * 100);
+      const mins = Math.round(state.meta.reminderOpenMs / MINUTE) || state.settings.reminderMinutes;
+      nudge.innerHTML = `<button type="button" class="icon-btn x" data-act="dismiss" aria-label="${esc(t('rem.dismiss'))}" style="width:30px;height:30px">✕</button>
+<div class="row"><div class="art">${sprHTML('scissors', 0, 3)}</div><div><h3>${esc(t('rem.title'))}</h3><p>${esc(t('rem.body', { n: mins }))}</p></div></div>
+<div class="meter"><i style="width:${cov}%"></i></div><div class="xs muted" style="margin:0 3px;font-weight:800;display:flex;justify-content:space-between"><span>${esc(t('rem.grass', { n: cov }))}</span><span>${esc(t('rem.next', { n: state.settings.reminderMinutes }))}</span></div>
+<div class="actions"><button type="button" class="btn sm" data-act="open">${esc(t('rem.open'))}</button><button type="button" class="btn sm secondary" data-act="snooze">${esc(t('rem.snooze'))}</button></div>`;
+      return;
+    }
+    nudge.hidden = true;
+    nudge.innerHTML = '';
+  }
+  function cursorFrame(name: string, frame: number, kind: FlowerKind | null = null) {
+    const meta = TOOL_META[name];
+    const hs = meta?.hotspot ?? [0, 0];
+    cursor.innerHTML = sprHTML(name, frame, CURSOR_SCALE, kind);
+    cursor.style.marginLeft = `${-hs[0] * CURSOR_SCALE}px`;
+    cursor.style.marginTop = `${-hs[1] * CURSOR_SCALE}px`;
+  }
+  function cursorSprite(): [string, FlowerKind | null] {
+    if (mode === 'plant') return ['seed', state.meta.seed];
+    return [mode === 'browse' ? 'arrow' : mode, null];
+  }
+  function applyMode() {
+    const next = modeOf(state);
+    const changed = next !== mode;
+    mode = next;
+    rootEl.classList.toggle('care', mode !== 'browse');
+    engine.setMode(mode);
+    if (mode === 'browse') {
+      cursor.hidden = true;
+      endSession();
+    } else {
+      cursor.hidden = false;
+      if (changed || !cursor.innerHTML || mode === 'plant') {
+        const [name, kind] = cursorSprite();
+        cursorFrame(name, 0, kind);
+      }
+      if (mode !== 'plant') startSession();
+    }
+  }
+  function renderAll() {
+    rootEl.lang = state.settings.locale;
+    rootEl.classList.toggle('paused', !state.settings.overlayEnabled);
+    applyMode();
+    renderBox();
+    renderPop();
+    renderHud();
+    renderNudge();
+  }
+
+  // ---- tool gestures ----
+  let dragging = false;
+  let prevX: number | null = null;
+  let animTimer: ReturnType<typeof setTimeout> | undefined;
+  let canTimer: ReturnType<typeof setInterval> | undefined;
+  function playFrames(
+    name: string,
+    frames: number[],
+    ms: number,
+    end?: number,
+    kind: FlowerKind | null = null,
+  ) {
+    clearTimeout(animTimer);
+    if (reduced) {
+      cursorFrame(name, end ?? frames[frames.length - 1], kind);
+      return;
+    }
+    let i = 0;
+    const next = () => {
+      cursorFrame(name, frames[i], kind);
+      i++;
+      if (i < frames.length) animTimer = setTimeout(next, ms);
+      else if (end != null) animTimer = setTimeout(() => cursorFrame(name, end, kind), ms);
+    };
+    next();
+  }
+  function fx(
+    cls: string,
+    name: string,
+    frame: number,
+    x: number,
+    y: number,
+    scale = 3,
+    kind: FlowerKind | null = null,
+  ) {
+    if (reduced) return;
+    const d = document.createElement('div');
+    d.className = cls;
+    d.style.left = `${x}px`;
+    d.style.top = `${y}px`;
+    d.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 30)}px`);
+    d.innerHTML = sprHTML(name, frame, scale, kind);
+    layer.appendChild(d);
+    setTimeout(() => d.remove(), 800);
+  }
+  function onCanvasDown(e: PointerEvent) {
+    if (mode === 'browse') return;
+    e.preventDefault();
+    const x = e.clientX;
+    const y = e.clientY;
+    if (mode === 'scissors') {
+      dragging = true;
+      prevX = x;
+      engine.mowAt(x);
+      playFrames('scissors', [1, 2, 1, 0], 70, 0);
+      canvas.setPointerCapture?.(e.pointerId);
+    } else if (mode === 'hand') {
+      playFrames('hand', [1, 2, 3], 110, 0);
+      setTimeout(
+        () => {
+          engine.pullAt(x);
+          fx('fx-patch', 'patch', 1, x - 24, y - 24, 3);
+        },
+        reduced ? 0 : 200,
+      );
+    } else if (mode === 'can') {
+      dragging = true;
+      playFrames('can', [1, 2, 3], 90);
+      engine.waterAt(x, y);
+      clearInterval(canTimer);
+      canTimer = setInterval(() => {
+        engine.waterAt(lastPtr.x, lastPtr.y);
+        fx('fx-drop', 'drop', (Math.random() * 3) | 0, lastPtr.x + 18, lastPtr.y + 6, 2);
+      }, 140);
+      canvas.setPointerCapture?.(e.pointerId);
+    } else if (mode === 'plant') {
+      const id = engine.plantAt(x);
+      if (id != null) {
+        const p = overlayPlots(state).find((pp) => pp.id === id)!;
+        const px = p.x * innerWidth;
+        const seedKind = state.meta.seed;
+        const d = document.createElement('div');
+        d.className = 'fx-drop';
+        d.style.cssText = `left:${px - 30}px;top:${innerHeight - 90}px;animation:none`;
+        layer.appendChild(d);
+        let f = 0;
+        const step = () => {
+          d.innerHTML = sprHTML('seedDrop', f, 5, seedKind);
+          f++;
+          if (f < 4 && !reduced) setTimeout(step, 120);
+          else setTimeout(() => d.remove(), 400);
+        };
+        step();
+      }
+    }
+  }
+  const lastPtr = { x: 0, y: 0 };
+  let snipTick = 0;
+  function onWinMove(e: PointerEvent) {
+    lastPtr.x = e.clientX;
+    lastPtr.y = e.clientY;
+    if (mode !== 'browse') cursor.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    if (dragging && mode === 'scissors' && e.buttons & 1) {
+      engine.mowAt(e.clientX, prevX ?? e.clientX);
+      prevX = e.clientX;
+      if (++snipTick % 3 === 0) {
+        cursorFrame('scissors', (snipTick / 3) % 2 ? 2 : 1);
+        fx('fx-clip', 'clip', (Math.random() * 4) | 0, e.clientX, e.clientY + 8, 3);
+      }
+    }
+  }
+  function onWinUp() {
+    if (!dragging) return;
+    dragging = false;
+    prevX = null;
+    clearInterval(canTimer);
+    if (mode === 'scissors') cursorFrame('scissors', 3);
+    if (mode === 'can') playFrames('can', [2, 1, 0], 80);
+  }
+
+  // ---- UI events ----
+  function setPop(open: boolean) {
+    popOpen = open;
+    renderBox();
+    renderPop();
+    if (open)
+      (pop.querySelector('.tp-tile.on, .tp-tile') as HTMLElement | null)?.focus({ preventScroll: true });
+  }
+  boxBtn.addEventListener('click', () => setPop(!popOpen));
+  pop.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest('button');
+    if (!el) return;
+    if (el.classList.contains('tp-x')) return setPop(false);
+    const tool = el.dataset.tool as Tool | undefined;
+    if (tool) {
+      state = { ...state, meta: { ...state.meta, tool, seed: tool === 'off' ? null : state.meta.seed } };
+      opts.onAction({ type: 'setTool', tool });
+      if (tool === 'off') opts.onAction({ type: 'setSeed', seed: null });
+      renderAll();
+      if (tool !== 'off') setPop(false);
+      return;
+    }
+    const seed = el.dataset.seed as FlowerKind | undefined;
+    if (seed) {
+      state = { ...state, meta: { ...state.meta, seed, tool: 'off' } };
+      opts.onAction({ type: 'setSeed', seed });
+      renderAll();
+      setPop(false);
+    }
+  });
+  nudge.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest('button');
+    if (!el) return;
+    const claim = el.dataset.claim as FlowerKind | undefined;
+    if (claim) {
+      opts.onAction({ type: 'claimReward', kind: claim });
+      return;
+    }
+    switch (el.dataset.act) {
+      case 'dismiss':
+        reminderHidden = true;
+        opts.onAction({ type: 'dismissReminder' });
+        break;
+      case 'snooze':
+        reminderHidden = true;
+        opts.onAction({ type: 'snoozeReminder' });
+        break;
+      case 'open':
+        reminderHidden = true;
+        opts.onAction({ type: 'dismissReminder' });
+        state = { ...state, meta: { ...state.meta, tool: 'scissors' } };
+        opts.onAction({ type: 'setTool', tool: 'scissors' });
+        renderAll();
+        break;
+      case 'garden':
+        rewardHiddenAt = state.meta.pendingRewards;
+        opts.openGarden?.();
+        break;
+      case 'hide-reward':
+        rewardHiddenAt = state.meta.pendingRewards;
+        break;
+    }
+    renderNudge();
+  });
+  function onKey(e: KeyboardEvent) {
+    if (e.key !== 'Escape') return;
+    if (popOpen) {
+      setPop(false);
+      boxBtn.focus({ preventScroll: true });
+    } else if (mode !== 'browse') {
+      state = { ...state, meta: { ...state.meta, tool: 'off', seed: null } };
+      opts.onAction({ type: 'setTool', tool: 'off' });
+      opts.onAction({ type: 'setSeed', seed: null });
+      renderAll();
+    } else if (!nudge.hidden) {
+      if (state.meta.pendingRewards > 0) rewardHiddenAt = state.meta.pendingRewards;
+      else {
+        reminderHidden = true;
+        opts.onAction({ type: 'dismissReminder' });
+      }
+      renderNudge();
+    }
+  }
+  canvas.addEventListener('pointerdown', onCanvasDown);
+  addEventListener('pointermove', onWinMove, { passive: true });
+  addEventListener('pointerup', onWinUp);
+  addEventListener('keydown', onKey, true);
+
+  renderAll();
+
+  return {
+    engine,
+    root,
+    update(next) {
+      const prev = state;
+      state = next;
+      t = translator(state.settings.locale);
+      if (!next.meta.reminderDue) reminderHidden = false;
+      else if (!prev.meta.reminderDue) reminderHidden = false;
+      engine.setColumns(next.grassState.columns);
+      engine.setPlots(overlayPlots(next));
+      renderAll();
+    },
+    openToolbox() {
+      setPop(true);
+    },
+    destroy() {
+      endSession();
+      clearInterval(canTimer);
+      clearTimeout(animTimer);
+      engine.destroy();
+      reducedMq?.removeEventListener?.('change', onReduced);
+      removeEventListener('pointermove', onWinMove);
+      removeEventListener('pointerup', onWinUp);
+      removeEventListener('keydown', onKey, true);
+      host.remove();
+    },
+  };
+}
+
+export { coverageWord };
