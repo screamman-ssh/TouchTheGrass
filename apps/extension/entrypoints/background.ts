@@ -1,0 +1,67 @@
+import { TICK_INTERVAL_MS, coverage, reduce, tick, type RuntimeMessage, type TtgState } from '@ttg/core';
+import { loadState, saveState } from '@/lib/store';
+
+/**
+ * The single clock (SPEC §8): grass growth, reminders, away time for flowers, daily rollups.
+ * All writes go through `mutate`, serialised so concurrent messages never clobber each other.
+ */
+export default defineBackground(() => {
+  let queue: Promise<TtgState> = loadState();
+
+  function mutate(fn: (s: TtgState) => TtgState): Promise<TtgState> {
+    queue = queue
+      .catch(() => loadState())
+      .then(async () => {
+        const prev = await loadState();
+        const next = fn(prev);
+        await saveState(next, prev);
+        void updateBadge(next);
+        return next;
+      });
+    return queue;
+  }
+
+  async function updateBadge(s: TtgState) {
+    const pct = Math.round(coverage(s.grassState.columns) * 100);
+    try {
+      await browser.action.setBadgeText({ text: s.settings.overlayEnabled ? `${pct}%` : '' });
+      await browser.action.setBadgeBackgroundColor({ color: s.meta.reminderDue ? '#e05040' : '#2f7a38' });
+      await browser.action.setBadgeTextColor?.({ color: '#ffffff' });
+    } catch {
+      /* badge APIs are best-effort */
+    }
+  }
+
+  browser.runtime.onStartup.addListener(() => {
+    // Everything since the last tick was browser-closed time: grass stays frozen, flowers grow.
+    void mutate((s) => tick(s, Date.now(), true));
+  });
+  browser.runtime.onInstalled.addListener(() => {
+    void mutate((s) => tick(s, Date.now()));
+  });
+
+  void browser.alarms.create('ttg-tick', { periodInMinutes: TICK_INTERVAL_MS / 60_000 });
+  browser.alarms.onAlarm.addListener((alarm) => {
+    if (alarm.name === 'ttg-tick') void mutate((s) => tick(s, Date.now()));
+  });
+
+  browser.runtime.onMessage.addListener((msg: RuntimeMessage) => {
+    if (!msg || typeof msg !== 'object') return undefined;
+    // Read-only: a fresh view with elapsed time applied, but no write (avoids storage-change feedback loops).
+    if (msg.kind === 'ttg:getState')
+      return queue
+        .catch(() => undefined)
+        .then(() => loadState())
+        .then((s) => tick(s, Date.now()));
+    if (msg.kind === 'ttg:action') {
+      return mutate((s) => {
+        const now = Date.now();
+        return reduce(tick(s, now), msg.action, now);
+      });
+    }
+    return undefined;
+  });
+
+  // Worker woke up (e.g. after suspension): apply elapsed open time right away.
+  void mutate((s) => tick(s, Date.now()));
+});
