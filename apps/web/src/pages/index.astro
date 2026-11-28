@@ -1,0 +1,388 @@
+---
+import Base from '../layouts/Base.astro';
+import Px from '../components/Px.astro';
+import { s } from '../lib/site-i18n';
+const base = import.meta.env.BASE_URL;
+const dl = (f: string) => `${base}downloads/${f}`;
+---
+
+<Base title="TouchTheGrass — Take a break. Touch the grass." active="home">
+  <section class="hero">
+    <Px name="cloud" s={4} class="cloud" style="left:48%;top:34px" />
+    <Px name="cloud" s={3} class="cloud" style="left:60px;top:240px;opacity:.8" />
+    <Px name="sun" s={5} class="sunb" />
+    <div class="inner">
+      <div>
+        <div>
+          <span class="chip dark" data-i18n="hero.free">{s('hero.free')}</span><span
+            class="chip dark"
+            data-i18n="hero.oss">{s('hero.oss')}</span
+          ><span class="chip dark" data-i18n="hero.noacct">{s('hero.noacct')}</span>
+        </div>
+        <h1>
+          <span data-i18n="hero.h1a">{s('hero.h1a')}</span><br /><em data-i18n="hero.h1b">{s('hero.h1b')}</em>
+        </h1>
+        <p class="lead" data-i18n="hero.lead">{s('hero.lead')}</p>
+        <div class="cta">
+          <a class="btn lg" href={dl('touchthegrass-chrome.zip')} download
+            ><Px name="dl" s={2} /><span data-i18n-html="hero.chrome" set:html={s('hero.chrome')} /></a
+          >
+          <a class="btn lg secondary" href={dl('touchthegrass-firefox.xpi')} download
+            ><Px name="dl" s={2} /><span data-i18n-html="hero.firefox" set:html={s('hero.firefox')} /></a
+          >
+        </div>
+        <div class="ver" data-i18n="hero.ver">{s('hero.ver')}</div>
+      </div>
+      <div class="demo">
+        <div class="mini pxb raised">
+          <div class="skel">
+            <i class="h"></i><div class="col"><i></i><i></i><i style="width:80%"></i><i></i></div><i
+              class="btn"></i>
+          </div>
+          <canvas id="demoG" aria-hidden="true"></canvas>
+          <Px name="toolbox" set="tool" s={5} class="demo-box" />
+        </div>
+      </div>
+    </div>
+    <div class="meadow"><canvas id="meadowG" aria-hidden="true"></canvas></div>
+  </section>
+
+  <section class="install" id="install">
+    <div class="hd">
+      <h2 data-i18n="inst.h">{s('inst.h')}</h2>
+      <p data-i18n="inst.p">{s('inst.p')}</p>
+    </div>
+    <div class="browsers">
+      <div class="bcard pxb">
+        <h3><Px name="globeR" s={3} />Chrome</h3>
+        <ol>
+          <li><span data-i18n-html="inst.c1" set:html={s('inst.c1')} /></li>
+          <li><span data-i18n-html="inst.c2" set:html={s('inst.c2')} /></li>
+          <li><span data-i18n-html="inst.c3" set:html={s('inst.c3')} /></li>
+        </ol>
+        <a class="btn sm" href={dl('touchthegrass-chrome.zip')} download
+          ><Px name="dl" s={1} /><span data-i18n="inst.zip">{s('inst.zip')}</span></a
+        >
+      </div>
+      <div class="bcard pxb">
+        <h3><Px name="globeB" s={3} />Edge</h3>
+        <ol>
+          <li><span data-i18n-html="inst.e1" set:html={s('inst.e1')} /></li>
+          <li><span data-i18n-html="inst.e2" set:html={s('inst.e2')} /></li>
+          <li><span data-i18n-html="inst.e3" set:html={s('inst.e3')} /></li>
+        </ol>
+        <a class="btn sm" href={dl('touchthegrass-chrome.zip')} download
+          ><Px name="dl" s={1} /><span data-i18n="inst.zip">{s('inst.zip')}</span></a
+        >
+      </div>
+      <div class="bcard pxb">
+        <h3><Px name="globeO" s={3} />Firefox</h3>
+        <ol>
+          <li><span data-i18n-html="inst.f1" set:html={s('inst.f1')} /></li>
+          <li><span data-i18n-html="inst.f2" set:html={s('inst.f2')} /></li>
+          <li><span data-i18n-html="inst.f3" set:html={s('inst.f3')} /></li>
+        </ol>
+        <a class="btn sm" href={dl('touchthegrass-firefox.xpi')} download
+          ><Px name="dl" s={1} /><span data-i18n="inst.xpi">{s('inst.xpi')}</span></a
+        >
+        <a class="btn sm secondary" href={dl('touchthegrass-firefox.zip')} download
+          ><span data-i18n="inst.fzip">{s('inst.fzip')}</span></a
+        >
+        <p class="fnote" data-i18n-html="inst.fnote" set:html={s('inst.fnote')} />
+      </div>
+    </div>
+    <div class="trust">
+      <div class="t">
+        <Px name="shield" s={2} /><span
+          ><b data-i18n="t1.h">{s('t1.h')}</b><span data-i18n="t1.p">{s('t1.p')}</span></span
+        >
+      </div>
+      <div class="t">
+        <Px name="heart" s={3} /><span
+          ><b data-i18n-html="t2.h" set:html={s('t2.h')} /><span data-i18n="t2.p">{s('t2.p')}</span></span
+        >
+      </div>
+      <div class="t">
+        <Px name="leaf" s={3} /><span
+          ><b data-i18n="t3.h">{s('t3.h')}</b><span data-i18n="t3.p">{s('t3.p')}</span></span
+        >
+      </div>
+    </div>
+    <h2 class="how-h" data-i18n="how.h">{s('how.h')}</h2>
+    <div class="how">
+      <div class="card pxb"><Px name="tuft" s={3} /><p data-i18n-html="how.1" set:html={s('how.1')} /></div>
+      <div class="card pxb">
+        <Px name="scissors" set="tool" s={3} /><p data-i18n-html="how.2" set:html={s('how.2')} />
+      </div>
+      <div class="card pxb">
+        <Px name="plant-bloom" s={2} /><p data-i18n-html="how.3" set:html={s('how.3')} />
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { createGrass } from '@ttg/grass-engine';
+  const meadow = document.getElementById('meadowG') as HTMLCanvasElement;
+  const demo = document.getElementById('demoG') as HTMLCanvasElement;
+  createGrass(meadow, { coverage: 0.62, seed: 31, fade: 0.1, flowerEvery: 22, bees: 3, pointer: 'window' });
+  createGrass(demo, { coverage: 0.5, seed: 6, fade: 0.4, flowerEvery: 20, bees: 1, pointer: 'window' });
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    min-height: 470px;
+    background: linear-gradient(#a9d8f2 0, #cdebf8 55%, #eaf6dc 100%);
+    overflow: hidden;
+  }
+  .hero :global(.cloud) {
+    position: absolute;
+    opacity: 0.95;
+  }
+  .hero :global(.sunb) {
+    position: absolute;
+    right: 74px;
+    top: 26px;
+  }
+  .hero .inner {
+    position: relative;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 590px) 1fr;
+    gap: 40px;
+    padding: 42px 56px 120px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  .hero h1 {
+    font-size: 64px;
+    line-height: 1.04;
+    margin: 14px 0;
+    text-shadow: 3px 3px 0 rgba(255, 253, 242, 0.85);
+  }
+  :global(:lang(th)) .hero h1 {
+    font-size: 56px;
+    line-height: 1.3;
+  }
+  .hero h1 em {
+    font-style: normal;
+    color: var(--moss-800);
+  }
+  .hero p.lead {
+    font-size: 19px;
+    line-height: 1.55;
+    color: var(--ink);
+    max-width: 540px;
+    font-weight: 600;
+  }
+  .hero .cta {
+    display: flex;
+    gap: 12px;
+    margin: 20px 0 8px -3px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 4;
+  }
+  .hero .ver {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+    background: var(--paper);
+    padding: 3px 10px;
+    margin: 0 0 0 3px;
+    box-shadow: 0 0 0 2px var(--ink);
+    position: relative;
+    z-index: 4;
+  }
+  .hero .meadow {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 175px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .hero .meadow canvas,
+  .mini canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .demo {
+    position: relative;
+    height: 260px;
+    margin-top: 4px;
+  }
+  .mini {
+    position: relative;
+    height: 250px;
+    overflow: hidden;
+    background: #fff;
+    margin: 6px;
+  }
+  .skel {
+    position: absolute;
+    inset: 0;
+    padding: 18px 22px;
+  }
+  .skel i {
+    display: block;
+    height: 9px;
+    background: #e3e6e9;
+    margin-bottom: 10px;
+    border-radius: 2px;
+  }
+  .skel i.h {
+    height: 20px;
+    width: 60%;
+    background: #c9d3de;
+    margin-bottom: 14px;
+  }
+  .skel i.btn {
+    height: 26px;
+    width: 120px;
+    background: #bcd2ee;
+    margin-top: 14px;
+  }
+  .skel .col {
+    width: 62%;
+  }
+  .mini :global(.demo-box) {
+    position: absolute;
+    left: 8px;
+    bottom: 6px;
+    opacity: 0.8;
+    z-index: 2;
+  }
+  .install {
+    padding: 28px 56px 36px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  .install .hd {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .install .hd p {
+    color: var(--ink-2);
+  }
+  .browsers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .bcard {
+    padding: 14px 18px 16px;
+  }
+  .bcard h3 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-size: 22px;
+  }
+  .bcard ol {
+    list-style: none;
+    counter-reset: s;
+    margin: 0 0 12px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bcard li {
+    counter-increment: s;
+    display: flex;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 1.45;
+    font-weight: 600;
+  }
+  .bcard li::before {
+    content: counter(s);
+    flex: none;
+    width: 22px;
+    height: 22px;
+    background: var(--ink);
+    color: var(--cream);
+    font: 700 12px/22px var(--font-display);
+    text-align: center;
+  }
+  .fnote {
+    font-size: 12.5px;
+    color: var(--ink-3);
+    font-weight: 600;
+    margin-top: 8px;
+  }
+  .install :global(code) {
+    font:
+      700 12.5px ui-monospace,
+      Menlo,
+      monospace;
+    background: var(--paper-2);
+    padding: 1px 5px;
+  }
+  .trust {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 22px;
+  }
+  .trust .t {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .trust b {
+    color: var(--ink);
+    display: block;
+    font-size: 15px;
+  }
+  .how-h {
+    margin: 32px 0 12px;
+  }
+  .how {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .how .card {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  @media (max-width: 900px) {
+    .hero .inner {
+      grid-template-columns: 1fr;
+      padding: 28px 20px 150px;
+    }
+    .demo {
+      display: none;
+    }
+    .hero h1 {
+      font-size: 44px;
+    }
+    .install {
+      padding: 24px 20px;
+    }
+    .browsers,
+    .trust,
+    .how {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

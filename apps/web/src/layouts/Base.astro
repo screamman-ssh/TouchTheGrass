@@ -1,0 +1,132 @@
+---
+import '@ttg/ui/styles/fonts.css';
+import '@ttg/ui/styles/ttg.css';
+import '@ttg/ui/styles/app.css';
+import { s } from '../lib/site-i18n';
+import tuft from '../lib/tuft';
+
+interface Props {
+  title: string;
+  active: 'home' | 'garden' | 'stats' | 'settings';
+  description?: string;
+}
+const {
+  title,
+  active,
+  description = 'A pixel meadow grows over your browser the longer you stay. Free, open source, no account.',
+} = Astro.props;
+const base = import.meta.env.BASE_URL;
+const nav = [
+  ['home', base],
+  ['garden', `${base}garden/`],
+  ['stats', `${base}stats/`],
+  ['settings', `${base}settings/`],
+] as const;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/png" href={`${base}favicon.png`} />
+    <script is:inline>
+      try {
+        var l = localStorage.getItem('ttg-locale');
+        if (!l) l = (navigator.language || '').toLowerCase().indexOf('th') === 0 ? 'th' : 'en';
+        document.documentElement.lang = l;
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="page">
+    <header class="app-header">
+      <a class="brand" href={base}
+        ><img class="spr-img" src={tuft} width="32" height="32" alt="" />TouchTheGrass</a
+      >
+      <nav>
+        {
+          nav.map(([key, href]) => (
+            <a href={href} aria-current={active === key ? 'page' : undefined} data-i18n={`nav.${key}`}>
+              {s(`nav.${key}`)}
+            </a>
+          ))
+        }
+      </nav>
+      <div class="grow"></div>
+      <span class="sync" id="sync" hidden
+        ><span class="dot"></span><span data-i18n="sync.ok">{s('sync.ok')}</span></span
+      >
+      {
+        active === 'home' && (
+          <a class="btn sm" href={`${base}#install`} data-i18n="nav.get">
+            {s('nav.get')}
+          </a>
+        )
+      }
+      <span class="lang pxb" style="--bd:var(--moss-900)">
+        <button type="button" data-locale="en">EN</button>
+        <button type="button" data-locale="th" lang="th">ไทย</button>
+      </span>
+    </header>
+    <slot />
+    <footer class="site-foot">
+      <span>© 2026 TouchTheGrass · MIT</span>
+      <a href="https://github.com/screamman-ssh/TouchTheGrass">GitHub</a>
+      <span data-i18n="foot.priv">{s('foot.priv')}</span>
+    </footer>
+    <script>
+      import { SITE } from '../lib/site-i18n';
+      import { getLocale, setLocale, onLocale } from '../lib/locale';
+      import { extensionPresent, send, getSnapshot } from '../lib/bridge';
+      import type { Locale } from '@ttg/core';
+
+      function apply(l: Locale) {
+        document.documentElement.lang = l;
+        const dict = SITE[l];
+        document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
+          const v = dict[el.dataset.i18n!];
+          if (v != null) el.textContent = v;
+        });
+        document.querySelectorAll<HTMLElement>('[data-i18n-html]').forEach((el) => {
+          const v = dict[el.dataset.i18nHtml!];
+          if (v != null) el.innerHTML = v;
+        });
+        document.querySelectorAll<HTMLButtonElement>('[data-locale]').forEach((b) => {
+          b.classList.toggle('on', b.dataset.locale === l);
+          b.setAttribute('aria-pressed', String(b.dataset.locale === l));
+        });
+      }
+      document.querySelectorAll<HTMLButtonElement>('[data-locale]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const l = b.dataset.locale as Locale;
+          setLocale(l);
+          if (extensionPresent()) void send({ type: 'updateSettings', patch: { locale: l } });
+        }),
+      );
+      onLocale(apply);
+      apply(getLocale());
+      getSnapshot().then((snap) => {
+        const sync = document.getElementById('sync');
+        if (snap && sync && !document.querySelector('.hero')) sync.hidden = false;
+      });
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  .site-foot {
+    background: var(--moss-950);
+    color: var(--moss-100);
+    padding: 18px 56px;
+    display: flex;
+    gap: 24px;
+    font-size: 13px;
+    font-weight: 700;
+    flex-wrap: wrap;
+  }
+  .site-foot a {
+    color: var(--moss-100);
+  }
+</style>

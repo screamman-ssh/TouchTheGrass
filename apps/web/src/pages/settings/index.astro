@@ -1,0 +1,11 @@
+---
+import Base from '../../layouts/Base.astro';
+import AppIsland from '../../components/AppIsland.svelte';
+const base = import.meta.env.BASE_URL;
+---
+
+<Base title="TouchTheGrass · Settings" active="settings">
+  <main>
+    <AppIsland client:only="svelte" page="settings" installHref={`${base}#install`} />
+  </main>
+</Base>

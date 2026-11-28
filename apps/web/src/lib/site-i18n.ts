@@ -1,0 +1,90 @@
+import { MESSAGES, type Locale } from '@ttg/core';
+
+/** Landing-page copy. App strings (nav, garden, stats, settings) come from @ttg/core MESSAGES. */
+const en = {
+  'hero.free': 'Free',
+  'hero.oss': 'Open source · MIT',
+  'hero.noacct': 'No account',
+  'hero.h1a': 'Take a break.',
+  'hero.h1b': 'Touch the grass.',
+  'hero.lead':
+    'A tiny pixel meadow grows over your browser the longer you stay. Mow it, pull it, water your garden — and give your eyes a moment away from the screen.',
+  'hero.chrome': 'Chrome &amp; Edge (.zip)',
+  'hero.firefox': 'Firefox (.xpi)',
+  'hero.ver': 'v0.1.0 · sideload for now, store listings later · works offline',
+  'inst.h': 'Install in 3 minutes',
+  'inst.p': 'Not in the stores yet — you load it yourself, and it stays yours.',
+  'inst.c1': 'Download and unzip <code>touchthegrass-chrome.zip</code>.',
+  'inst.c2': 'Open <code>chrome://extensions</code> and switch on <b>Developer mode</b>.',
+  'inst.c3': 'Click <b>Load unpacked</b> and choose the unzipped folder.',
+  'inst.e1': 'Download and unzip <code>touchthegrass-chrome.zip</code> (same file).',
+  'inst.e2': 'Open <code>edge://extensions</code> and switch on <b>Developer mode</b>.',
+  'inst.e3': 'Click <b>Load unpacked</b> and choose the unzipped folder.',
+  'inst.f1': 'Download <code>touchthegrass-firefox.xpi</code> (signed when available).',
+  'inst.f2': 'Open the file in Firefox, then click <b>Add</b> when asked.',
+  'inst.f3': 'Pin the grass icon to your toolbar.',
+  'inst.fnote':
+    'No signed .xpi yet? Load <code>touchthegrass-firefox.zip</code> from <code>about:debugging</code> → <b>This Firefox</b> → <b>Load Temporary Add-on</b> (until restart).',
+  'inst.zip': 'Download .zip',
+  'inst.xpi': 'Download .xpi',
+  'inst.fzip': 'Firefox .zip',
+  't1.h': 'Nothing leaves your device',
+  't1.p': 'No account, no analytics, no tracking.',
+  't2.h': 'Free &amp; open source',
+  't2.p': 'MIT licence — read it, fork it, trust it.',
+  't3.h': 'Never locks your browser',
+  't3.p': 'The grass is a nudge. You can always click through.',
+  'how.h': 'How it works',
+  'how.1':
+    '<b>The grass grows</b> while your browser is open, at the speed you choose. It freezes while the browser is closed.',
+  'how.2':
+    '<b>Open the tiny toolbox</b> at the bottom-left: snip with the scissors, yank with the hand, water with the can.',
+  'how.3':
+    '<b>Real breaks earn seeds.</b> Pick a flower, plant it on the dirt line, and water it once a day.',
+  'foot.priv': 'Privacy: everything stays in your browser',
+};
+type Key = keyof typeof en;
+const th: Record<Key, string> = {
+  'hero.free': 'ฟรี',
+  'hero.oss': 'โอเพนซอร์ส · MIT',
+  'hero.noacct': 'ไม่ต้องมีบัญชี',
+  'hero.h1a': 'พักสักหน่อย',
+  'hero.h1b': 'ไปสัมผัสหญ้ากัน',
+  'hero.lead':
+    'ทุ่งหญ้าพิกเซลเล็ก ๆ จะค่อย ๆ งอกบนเบราว์เซอร์ยิ่งคุณอยู่นาน ตัดหญ้า ถอนหญ้า รดน้ำสวน — แล้วให้สายตาได้พักจากหน้าจอสักครู่',
+  'hero.chrome': 'Chrome และ Edge (.zip)',
+  'hero.firefox': 'Firefox (.xpi)',
+  'hero.ver': 'v0.1.0 · ติดตั้งเองก่อน ลงสโตร์ภายหลัง · ใช้งานออฟไลน์ได้',
+  'inst.h': 'ติดตั้งใน 3 นาที',
+  'inst.p': 'ยังไม่อยู่ในสโตร์ — คุณติดตั้งเองได้ และมันเป็นของคุณ',
+  'inst.c1': 'ดาวน์โหลดและแตกไฟล์ <code>touchthegrass-chrome.zip</code>',
+  'inst.c2': 'เปิด <code>chrome://extensions</code> แล้วเปิด <b>โหมดนักพัฒนาซอฟต์แวร์</b>',
+  'inst.c3': 'คลิก <b>โหลดส่วนขยายที่คลายการบีบอัด</b> แล้วเลือกโฟลเดอร์ที่แตกไว้',
+  'inst.e1': 'ดาวน์โหลดและแตกไฟล์ <code>touchthegrass-chrome.zip</code> (ไฟล์เดียวกัน)',
+  'inst.e2': 'เปิด <code>edge://extensions</code> แล้วเปิด <b>โหมดนักพัฒนา</b>',
+  'inst.e3': 'คลิก <b>โหลดที่คลายการบีบอัด</b> แล้วเลือกโฟลเดอร์ที่แตกไว้',
+  'inst.f1': 'ดาวน์โหลด <code>touchthegrass-firefox.xpi</code> (ลงนามแล้วเมื่อพร้อม)',
+  'inst.f2': 'เปิดไฟล์ใน Firefox แล้วคลิก <b>เพิ่ม</b>',
+  'inst.f3': 'ปักหมุดไอคอนหญ้าไว้ที่แถบเครื่องมือ',
+  'inst.fnote':
+    'ยังไม่มีไฟล์ .xpi ที่ลงนาม? โหลด <code>touchthegrass-firefox.zip</code> จาก <code>about:debugging</code> → <b>This Firefox</b> → <b>Load Temporary Add-on</b> (ใช้ได้จนกว่าจะปิดเบราว์เซอร์)',
+  'inst.zip': 'ดาวน์โหลด .zip',
+  'inst.xpi': 'ดาวน์โหลด .xpi',
+  'inst.fzip': 'Firefox .zip',
+  't1.h': 'ไม่มีข้อมูลออกจากอุปกรณ์ของคุณ',
+  't1.p': 'ไม่มีบัญชี ไม่มีการวิเคราะห์ ไม่มีการติดตาม',
+  't2.h': 'ฟรีและโอเพนซอร์ส',
+  't2.p': 'สัญญาอนุญาต MIT — อ่านได้ แก้ได้ ไว้ใจได้',
+  't3.h': 'ไม่ล็อกเบราว์เซอร์',
+  't3.p': 'หญ้าเป็นแค่การเตือนเบา ๆ คุณคลิกทะลุได้เสมอ',
+  'how.h': 'ใช้งานอย่างไร',
+  'how.1': '<b>หญ้าจะงอก</b>ระหว่างที่เปิดเบราว์เซอร์ ด้วยความเร็วที่คุณเลือก และหยุดโตเมื่อปิดเบราว์เซอร์',
+  'how.2': '<b>เปิดกล่องเครื่องมือเล็ก ๆ</b> ที่มุมล่างซ้าย: ตัดด้วยกรรไกร ถอนด้วยมือ รดน้ำด้วยบัวรดน้ำ',
+  'how.3': '<b>พักจริงได้เมล็ด</b> เลือกดอกไม้ ปลูกบนแนวดิน แล้วรดน้ำวันละครั้ง',
+  'foot.priv': 'ความเป็นส่วนตัว: ทุกอย่างอยู่ในเบราว์เซอร์ของคุณ',
+};
+export const SITE: Record<Locale, Record<string, string>> = {
+  en: { ...MESSAGES.en, ...en },
+  th: { ...MESSAGES.th, ...th },
+};
+export const s = (key: Key | keyof (typeof MESSAGES)['en']) => SITE.en[key];

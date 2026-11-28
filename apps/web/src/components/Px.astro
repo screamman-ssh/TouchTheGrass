@@ -1,0 +1,23 @@
+---
+import { tool, ui } from '../lib/tuft';
+interface Props {
+  name: string;
+  s?: number;
+  frame?: number;
+  set?: 'ui' | 'tool';
+  class?: string;
+  style?: string;
+}
+const { name, s = 3, frame = 0, set = 'ui', class: cls = '', style = '' } = Astro.props;
+const spr = set === 'ui' ? ui(name) : tool(name, frame);
+---
+
+<img
+  class={`spr-img ${cls}`}
+  src={spr.src}
+  width={spr.w * s}
+  height={spr.h * s}
+  alt=""
+  aria-hidden="true"
+  style={style}
+/>
