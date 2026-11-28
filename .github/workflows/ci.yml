@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Build extension (Chrome/Edge + Firefox)
+        run: pnpm build:ext
+      - name: Zip extension
+        run: pnpm zip
+      - name: Build website
+        run: pnpm --filter web build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: touchthegrass-chrome
+          path: apps/extension/.output/touchthegrass-chrome.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: touchthegrass-firefox
+          path: |
+            apps/extension/.output/touchthegrass-firefox.zip
+            apps/extension/.output/touchthegrass-sources.zip
+          if-no-files-found: error

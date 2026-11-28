@@ -1,0 +1,68 @@
+name: Deploy website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build and zip the extension
+        run: pnpm zip
+      - name: Sign the Firefox build (only when AMO secrets are set)
+        if: ${{ env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != '' }}
+        run: |
+          npx --yes web-ext@8 sign \
+            --source-dir apps/extension/.output/firefox-mv3 \
+            --artifacts-dir apps/extension/.output/signed \
+            --channel unlisted \
+            --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
+      - name: Put the downloads next to the site
+        run: |
+          mkdir -p apps/web/public/downloads
+          cp apps/extension/.output/touchthegrass-chrome.zip apps/web/public/downloads/
+          cp apps/extension/.output/touchthegrass-firefox.zip apps/web/public/downloads/
+          signed=$(ls apps/extension/.output/signed/*.xpi 2>/dev/null | head -n1 || true)
+          if [ -n "$signed" ]; then
+            cp "$signed" apps/web/public/downloads/touchthegrass-firefox.xpi
+          else
+            # Unsigned fallback: Firefox can load it temporarily from about:debugging.
+            cp apps/extension/.output/touchthegrass-firefox.zip apps/web/public/downloads/touchthegrass-firefox.xpi
+          fi
+          ls -la apps/web/public/downloads
+      - name: Build website
+        run: pnpm --filter web build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
