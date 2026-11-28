@@ -18,7 +18,7 @@ packages/
   core/           State, growth, garden, stats and reminder rules; EN/TH messages; bridge protocol
   grass-engine/   Canvas pixel-grass renderer, blade physics, sprites, Shadow DOM overlay
   ui/             Shared Svelte components and styles (popup, garden, stats with uPlot, settings)
-scripts/          make-icons.mjs (generates extension icons and the favicon from the sprite)
+scripts/          make-icons.mjs; release-version.mjs (bumps X.Y.Z, changelog, tag)
 ```
 
 ## Setup on Windows (PowerShell)
@@ -58,6 +58,7 @@ pnpm install
 | `pnpm format`      | Auto-format everything with Prettier                                             |
 | `pnpm test`        | Vitest unit tests                                                                |
 | `pnpm typecheck`   | TypeScript / svelte-check                                                        |
+| `pnpm release:version patch` | Bump every package to the next patch (or `minor` / `major` / `X.Y.Z`), update CHANGELOG.md, commit and tag. Does not push. See [docs/RELEASING.md](docs/RELEASING.md). |
 
 ### Load the extension unpacked
 
@@ -79,17 +80,19 @@ Pin the extension, open any normal web page and keep browsing: the grass grows a
 
 1. Push to `main`.
 2. In the GitHub repo open **Settings → Pages** and set **Source: GitHub Actions** (one time).
-3. The `Deploy website` workflow builds the extension zips, copies them into `apps/web/public/downloads/`, builds the site and publishes it.
+3. The `Deploy website` workflow builds the site (and may still copy zips into `apps/web/public/downloads/` as a fallback). The landing page install buttons point at the **latest GitHub Release** assets.
 
 The `CI` workflow runs lint, typecheck, tests and both builds on every push and PR, and uploads the Chrome and Firefox zips as artifacts.
 
-### Firefox signing (optional)
+## Releases and stores
 
-Release Firefox only installs permanently from a **signed** `.xpi`. To have the Pages workflow sign it, create an API key at <https://addons.mozilla.org/developers/addon/api/key/> and add two repository secrets: `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`. Without them the site publishes the unsigned build (good for `about:debugging` temporary loading).
+Tagged versions (`vX.Y.Z`) are cut with `pnpm release:version` and published as GitHub Releases (Chrome zip for sideload, Firefox zip, and an AMO sources zip). Optional automatic submit to **Edge Add-ons** and **Firefox AMO** is documented in [docs/RELEASING.md](docs/RELEASING.md). A Chrome Web Store listing is a possible later addition, not part of the current workflow.
+
+The privacy policy lives in [PRIVACY.md](PRIVACY.md) and is served at <https://screamman-ssh.github.io/TouchTheGrass/privacy/>.
 
 ## Not in v1
 
-- Desktop app (Tauri), store listings (Chrome Web Store, Edge Add-ons, AMO), signed Firefox builds by default, a keyboard-only care mode.
+- Desktop app (Tauri), a Chrome Web Store listing, a keyboard-only care mode.
 
 ## License
 

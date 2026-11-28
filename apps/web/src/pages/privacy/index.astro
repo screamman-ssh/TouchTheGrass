@@ -1,0 +1,48 @@
+---
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import Base from '../../layouts/Base.astro';
+import { mdToHtml } from '../../lib/md';
+
+const md = readFileSync(fileURLToPath(new URL('../../../../../PRIVACY.md', import.meta.url)), 'utf8');
+const body = mdToHtml(md);
+---
+
+<Base
+  title="TouchTheGrass · Privacy"
+  active="home"
+  description="TouchTheGrass privacy policy. All data stays on your device."
+>
+  <article class="legal" set:html={body} />
+</Base>
+
+<style>
+  .legal {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 32px 24px 64px;
+  }
+  .legal :global(h1) {
+    margin-bottom: 12px;
+  }
+  .legal :global(h2) {
+    margin: 28px 0 8px;
+    font-size: 22px;
+  }
+  .legal :global(p),
+  .legal :global(li) {
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink);
+  }
+  .legal :global(p) {
+    margin: 0 0 12px;
+  }
+  .legal :global(ul) {
+    margin: 0 0 12px;
+    padding-left: 1.2em;
+  }
+  .legal :global(a) {
+    color: var(--moss-800);
+  }
+</style>

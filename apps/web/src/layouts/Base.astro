@@ -7,7 +7,7 @@ import tuft from '../lib/tuft';
 
 interface Props {
   title: string;
-  active: 'home' | 'garden' | 'stats' | 'settings';
+  active: 'home' | 'garden' | 'stats' | 'settings' | 'privacy';
   description?: string;
 }
 const {
@@ -76,7 +76,7 @@ const nav = [
     <footer class="site-foot">
       <span>© 2026 TouchTheGrass · MIT</span>
       <a href="https://github.com/screamman-ssh/TouchTheGrass">GitHub</a>
-      <span data-i18n="foot.priv">{s('foot.priv')}</span>
+      <a href={`${base}privacy/`} data-i18n="foot.priv">{s('foot.priv')}</a>
     </footer>
     <script>
       import { SITE } from '../lib/site-i18n';

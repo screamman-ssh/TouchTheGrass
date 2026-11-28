@@ -2,8 +2,8 @@
 import Base from '../layouts/Base.astro';
 import Px from '../components/Px.astro';
 import { s } from '../lib/site-i18n';
-const base = import.meta.env.BASE_URL;
-const dl = (f: string) => `${base}downloads/${f}`;
+import { DOWNLOADS, VERSION, stores, listedStores } from '../lib/release';
+const listed = listedStores();
 ---
 
 <Base title="TouchTheGrass — Take a break. Touch the grass." active="home">
@@ -18,14 +18,14 @@ const dl = (f: string) => `${base}downloads/${f}`;
         </h1>
         <p class="lead" data-i18n="hero.lead">{s('hero.lead')}</p>
         <div class="cta">
-          <a class="btn lg" href={dl('touchthegrass-chrome.zip')} download
+          <a class="btn lg" href={DOWNLOADS.chromeZip}
             ><Px name="dl" s={2} /><span data-i18n-html="hero.chrome" set:html={s('hero.chrome')} /></a
           >
-          <a class="btn lg secondary" href={dl('touchthegrass-firefox.xpi')} download
+          <a class="btn lg secondary" href={DOWNLOADS.firefoxZip}
             ><Px name="dl" s={2} /><span data-i18n-html="hero.firefox" set:html={s('hero.firefox')} /></a
           >
         </div>
-        <div class="ver" data-i18n="hero.ver">{s('hero.ver')}</div>
+        <div class="ver">v{VERSION} · <span data-i18n="hero.ver">{s('hero.ver')}</span></div>
       </div>
       <div class="demo">
         <div class="mini pxb raised">
@@ -45,7 +45,24 @@ const dl = (f: string) => `${base}downloads/${f}`;
     <div class="hd">
       <h2 data-i18n="inst.h">{s('inst.h')}</h2>
       <p data-i18n="inst.p">{s('inst.p')}</p>
+      <span class="ver-chip">v{VERSION}</span>
     </div>
+    {
+      listed.length > 0 && (
+        <div class="store-badges">
+          {stores.edge.url && (
+            <a class="btn store-btn" href={stores.edge.url} data-i18n="store.edge">
+              {s('store.edge')}
+            </a>
+          )}
+          {stores.firefox.url && (
+            <a class="btn store-btn" href={stores.firefox.url} data-i18n="store.firefox">
+              {s('store.firefox')}
+            </a>
+          )}
+        </div>
+      )
+    }
     <div class="browsers">
       <div class="bcard pxb">
         <h3><Px name="globeR" s={3} />Chrome</h3>
@@ -54,7 +71,7 @@ const dl = (f: string) => `${base}downloads/${f}`;
           <li><span data-i18n-html="inst.c2" set:html={s('inst.c2')} /></li>
           <li><span data-i18n-html="inst.c3" set:html={s('inst.c3')} /></li>
         </ol>
-        <a class="btn sm" href={dl('touchthegrass-chrome.zip')} download
+        <a class="btn sm" href={DOWNLOADS.chromeZip}
           ><Px name="dl" s={1} /><span data-i18n="inst.zip">{s('inst.zip')}</span></a
         >
       </div>
@@ -65,7 +82,7 @@ const dl = (f: string) => `${base}downloads/${f}`;
           <li><span data-i18n-html="inst.e2" set:html={s('inst.e2')} /></li>
           <li><span data-i18n-html="inst.e3" set:html={s('inst.e3')} /></li>
         </ol>
-        <a class="btn sm" href={dl('touchthegrass-chrome.zip')} download
+        <a class="btn sm" href={DOWNLOADS.chromeZip}
           ><Px name="dl" s={1} /><span data-i18n="inst.zip">{s('inst.zip')}</span></a
         >
       </div>
@@ -76,11 +93,8 @@ const dl = (f: string) => `${base}downloads/${f}`;
           <li><span data-i18n-html="inst.f2" set:html={s('inst.f2')} /></li>
           <li><span data-i18n-html="inst.f3" set:html={s('inst.f3')} /></li>
         </ol>
-        <a class="btn sm" href={dl('touchthegrass-firefox.xpi')} download
-          ><Px name="dl" s={1} /><span data-i18n="inst.xpi">{s('inst.xpi')}</span></a
-        >
-        <a class="btn sm secondary" href={dl('touchthegrass-firefox.zip')} download
-          ><span data-i18n="inst.fzip">{s('inst.fzip')}</span></a
+        <a class="btn sm" href={DOWNLOADS.firefoxZip}
+          ><Px name="dl" s={1} /><span data-i18n="inst.fzip">{s('inst.fzip')}</span></a
         >
         <p class="fnote" data-i18n-html="inst.fnote" set:html={s('inst.fnote')} />
       </div>
@@ -267,6 +281,20 @@ const dl = (f: string) => `${base}downloads/${f}`;
   }
   .install .hd p {
     color: var(--ink-2);
+  }
+  .ver-chip {
+    margin-left: auto;
+    font: 700 13px var(--font-display);
+    color: var(--ink-2);
+  }
+  .store-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 0 0 18px;
+  }
+  .store-btn {
+    text-decoration: none;
   }
   .browsers {
     display: grid;

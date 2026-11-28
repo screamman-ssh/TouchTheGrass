@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+      EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+      EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Verify the tag matches the package version
+        run: |
+          node scripts/release-version.mjs check
+          ver=$(node -p "require('./package.json').version")
+          tag="${GITHUB_REF_NAME}"
+          if [ "$tag" != "v$ver" ]; then
+            echo "Tag $tag does not match package.json version $ver"
+            exit 1
+          fi
+
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Build and zip (Chrome/Edge + Firefox + AMO sources)
+        run: pnpm zip
+
+      - name: Changelog notes for this version
+        run: node scripts/release-version.mjs notes > /tmp/release-notes.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "$GITHUB_REF_NAME" \
+            --notes-file /tmp/release-notes.md \
+            apps/extension/.output/touchthegrass-chrome.zip \
+            apps/extension/.output/touchthegrass-firefox.zip \
+            apps/extension/.output/touchthegrass-sources.zip
+
+      - name: Publish to Edge Add-ons
+        if: ${{ env.EDGE_PRODUCT_ID != '' && env.EDGE_CLIENT_ID != '' && env.EDGE_API_KEY != '' }}
+        working-directory: apps/extension
+        run: |
+          pnpm wxt submit \
+            --edge-zip .output/touchthegrass-chrome.zip
+
+      - name: Skip Edge Add-ons publish
+        if: ${{ env.EDGE_PRODUCT_ID == '' || env.EDGE_CLIENT_ID == '' || env.EDGE_API_KEY == '' }}
+        run: echo "Skipping Edge Add-ons publish (EDGE_PRODUCT_ID / EDGE_CLIENT_ID / EDGE_API_KEY not all set)."
+
+      - name: Publish to Firefox AMO
+        if: ${{ env.AMO_JWT_ISSUER != '' && env.AMO_JWT_SECRET != '' }}
+        working-directory: apps/extension
+        env:
+          FIREFOX_JWT_ISSUER: ${{ env.AMO_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ env.AMO_JWT_SECRET }}
+          FIREFOX_EXTENSION_ID: touchthegrass@screamman-ssh.github.io
+        run: |
+          pnpm wxt submit \
+            --firefox-zip .output/touchthegrass-firefox.zip \
+            --firefox-sources-zip .output/touchthegrass-sources.zip \
+            --firefox-channel listed
+
+      - name: Skip Firefox AMO publish
+        if: ${{ env.AMO_JWT_ISSUER == '' || env.AMO_JWT_SECRET == '' }}
+        run: echo "Skipping Firefox AMO publish (AMO_JWT_ISSUER / AMO_JWT_SECRET not set)."
