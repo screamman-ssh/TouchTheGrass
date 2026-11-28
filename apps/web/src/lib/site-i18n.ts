@@ -2,9 +2,6 @@ import { MESSAGES, type Locale } from '@ttg/core';
 
 /** Landing-page copy. App strings (nav, garden, stats, settings) come from @ttg/core MESSAGES. */
 const en = {
-  'hero.free': 'Free',
-  'hero.oss': 'Open source · MIT',
-  'hero.noacct': 'No account',
   'hero.h1a': 'Take a break.',
   'hero.h1b': 'Touch the grass.',
   'hero.lead':
@@ -45,9 +42,6 @@ const en = {
 };
 type Key = keyof typeof en;
 const th: Record<Key, string> = {
-  'hero.free': 'ฟรี',
-  'hero.oss': 'โอเพนซอร์ส · MIT',
-  'hero.noacct': 'ไม่ต้องมีบัญชี',
   'hero.h1a': 'พักสักหน่อย',
   'hero.h1b': 'ไปสัมผัสหญ้ากัน',
   'hero.lead':
