@@ -7,6 +7,8 @@ import {
   heightFromWorldY,
   columnIndexFromCss,
   growColumnsByScroll,
+  metersToFullFor,
+  scrollPxToFull,
   mergeCutColumns,
   mowRange,
   mowRangeCss,
@@ -100,12 +102,24 @@ describe('growth', () => {
     expect(mergeCutColumns(right, left)).toEqual(merged);
   });
 
-  it('grows by scrolled screen-heights at the documented rate', () => {
+  it('maps scroll-growth presets to metres and grows by scrolled distance, not screen height', () => {
+    expect(metersToFullFor('slow')).toBe(800);
+    expect(metersToFullFor('normal')).toBe(400);
+    expect(metersToFullFor('fast')).toBe(200);
+    expect(metersToFullFor(undefined)).toBe(400);
+    expect(metersToFullFor('nope')).toBe(400);
+
     const cols = new Array(8).fill(0);
-    // 80 screens → full. 8 screens → 0.1
-    const next = growColumnsByScroll(cols, 8 * 900, 900, 80);
-    expect(next[0]).toBeCloseTo(0.1);
-    expect(growColumnsByScroll(cols, 0, 900)[0]).toBe(0);
-    expect(growColumnsByScroll(new Array(8).fill(0.95), 80 * 900, 900, 80)[0]).toBe(1);
+    const normalPx = scrollPxToFull('normal');
+    expect(growColumnsByScroll(cols, normalPx)[0]).toBeCloseTo(1);
+    expect(growColumnsByScroll(cols, normalPx / 2)[0]).toBeCloseTo(0.5);
+    expect(growColumnsByScroll(cols, 0)[0]).toBe(0);
+    expect(growColumnsByScroll(new Array(8).fill(0.95), normalPx)[0]).toBe(1);
+    // Fast is twice Normal; Slow is half.
+    expect(growColumnsByScroll(cols, scrollPxToFull('fast'), metersToFullFor('fast'))[0]).toBeCloseTo(1);
+    expect(growColumnsByScroll(cols, scrollPxToFull('slow') / 2, metersToFullFor('slow'))[0]).toBeCloseTo(
+      0.5,
+    );
+    expect(growColumnsByScroll(cols, normalPx, metersToFullFor('fast'))[0]).toBe(1);
   });
 });

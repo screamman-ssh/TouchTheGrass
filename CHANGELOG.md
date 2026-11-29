@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A Growth speed setting in Scroll mode: Slow / Normal [Default] / Fast, described as 800 m / 400 m / 200 m of scrolling to full grass. Existing installs that have no saved speed get Normal.
 - A scroll-distance odometer (CSS pixels, shown as metres or kilometres) for how far you have doomscrolled. Today's total is on the toolbox and in the popup (with the lifetime total). It resets at local midnight, is counted in every growth mode, and the on-page readout can be hidden in Settings.
 - The in-page toolbox can be dragged anywhere on the page. On release it falls back onto the grass with a small bounce (or snaps down if you prefer reduced motion). Its horizontal place is stored; it always rests on the grass, and can be reset from Settings or by double-clicking the crate.
 - A growth-mode setting: scrolling (the default for new installs; about 80 screen-heights to full cover), screen time, or paused (grass stays put; flowers still need watering on the same daily schedule). Existing users keep their saved mode.
@@ -24,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Scroll growth is much slower and is measured in metres scrolled, not viewport-heights. The old rate was 80 screen-heights to full cover (about 17 m in an 800 px-tall window, or 23 m at 1080 px). The new Normal default is 400 m.
 - Doomscrolling is now the main idea: new installs default to scroll growth, the popup lists Scroll first (marked [Default]), and the website, README, store listing and popup copy drop the old “give your eyes a moment away from the screen” framing. Tagline: “Grass that grows while you doomscroll, so you know when to go touch the real thing.” The landing preview shows the scroll-distance readout next to the toolbox.
 - The seed reward card is smaller (compact icon, tighter padding, icon-only flower tiles). In choose mode a 15-second countdown runs while the tab is visible; if it runs out — or you hit Keep browsing — we pick a flower for you the same weighted-random way, show a short “+1 Daisy seed” card, and close. The dismiss control is a drawn × (the old character often rendered as an empty square).
 - The landing preview's browser chrome is a single empty tab shape (no window dots, favicon, title, close or address bar).

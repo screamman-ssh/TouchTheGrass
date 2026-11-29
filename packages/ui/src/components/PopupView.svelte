@@ -3,16 +3,19 @@
     GROWTH_MODES,
     MAX_SEEDS,
     MINUTE,
+    SCROLL_GROWTH_SPEEDS,
     coverage,
     coverageWord,
     dayKey,
     formatScrollDistance,
+    metersToFullFor,
     minutesToFullCover,
     scrollComparisonKey,
     todayScrollPx,
     totalSeeds,
     type Action,
     type GrowthMode,
+    type ScrollGrowthSpeed,
     type Tool,
     type Translate,
     type TtgState,
@@ -64,6 +67,11 @@
     screentime: 'pop.modeScreen',
     scrolling: 'pop.modeScroll',
     paused: 'pop.modePaused',
+  };
+  const speedKeys: Record<ScrollGrowthSpeed, 'pop.speedSlow' | 'pop.speedNormal' | 'pop.speedFast'> = {
+    slow: 'pop.speedSlow',
+    normal: 'pop.speedNormal',
+    fast: 'pop.speedFast',
   };
   const eta = $derived(
     state.settings.growthMode === 'scrolling'
@@ -168,6 +176,24 @@
         </button>
       {/each}
     </div>
+    {#if state.settings.growthMode === 'scrolling'}
+      <div class="sec"><span>{t('pop.growthSpeed')}</span></div>
+      <div class="seg" role="group" aria-label={t('pop.growthSpeed')}>
+        {#each SCROLL_GROWTH_SPEEDS as speed}
+          <button
+            type="button"
+            class:on={state.settings.scrollGrowthSpeed === speed}
+            aria-pressed={state.settings.scrollGrowthSpeed === speed}
+            onclick={() => dispatch({ type: 'updateSettings', patch: { scrollGrowthSpeed: speed } })}
+          >
+            {t(speedKeys[speed])}{#if speed === 'normal'}<i class="rec">{t('pop.recommended')}</i>{/if}
+          </button>
+        {/each}
+      </div>
+      <div class="xs muted" style="font-weight:700;margin:4px 3px 0">
+        {t('pop.growthSpeedHint', { n: metersToFullFor(state.settings.scrollGrowthSpeed) })}
+      </div>
+    {/if}
 
     <div class="tiles">
       <div class="tile pxb">
