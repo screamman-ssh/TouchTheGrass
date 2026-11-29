@@ -55,7 +55,7 @@
 <div class="seg wrap speeds" role="group" aria-label={t('pop.growthSpeed')}>
   {#each SCROLL_GROWTH_SPEEDS as s}
     <button type="button" class:on={speed === s} aria-pressed={speed === s} onclick={() => choose(s)}>
-      {t(speedKeys[s])}{#if s === 'normal'}<i class="rec">{t('pop.recommended')}</i>{/if}
+      {t(speedKeys[s])}
     </button>
   {/each}
 </div>
