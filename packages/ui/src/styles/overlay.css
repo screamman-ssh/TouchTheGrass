@@ -123,6 +123,30 @@
   position: absolute;
   right: 8px;
   top: 6px;
+  width: 24px;
+  height: 24px;
+}
+.nudge .x-mark {
+  display: block;
+  width: 12px;
+  height: 12px;
+  position: relative;
+}
+.nudge .x-mark::before,
+.nudge .x-mark::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 0;
+  width: 2px;
+  height: 12px;
+  background: var(--ink);
+}
+.nudge .x-mark::before {
+  transform: rotate(45deg);
+}
+.nudge .x-mark::after {
+  transform: rotate(-45deg);
 }
 .nudge .meter {
   height: 12px;
@@ -426,32 +450,23 @@
 .nudge .kinds {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-top: 10px;
-}
-@media (max-width: 420px) {
-  .nudge .kinds {
-    grid-template-columns: repeat(3, 1fr);
-  }
+  gap: 5px;
+  margin-top: 8px;
 }
 .nudge .kinds button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 72px;
-  padding: 8px 4px 6px;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 3px;
   border: 0;
   background: var(--white);
   cursor: pointer;
-  font: 800 12px/1.15 var(--font-body);
   color: var(--ink);
   box-shadow:
-    0 -3px 0 0 var(--ink),
-    0 3px 0 0 var(--ink),
-    -3px 0 0 0 var(--ink),
-    3px 0 0 0 var(--ink);
+    0 -2px 0 0 var(--ink),
+    0 2px 0 0 var(--ink),
+    -2px 0 0 0 var(--ink),
+    2px 0 0 0 var(--ink);
 }
 .nudge .kinds button:hover,
 .nudge .kinds button:focus-visible {
@@ -461,8 +476,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-top: 8px;
+  gap: 6px 10px;
+  margin-top: 6px;
 }
 .nudge .linkish {
   border: 0;
@@ -470,16 +485,58 @@
   padding: 0;
   margin: 0;
   cursor: pointer;
-  font: 800 12px var(--font-body);
+  font: 800 11px var(--font-body);
   color: var(--moss-800);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.nudge .countdown {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 2px 0;
+}
+.nudge .countdown-n {
+  flex: none;
+  min-width: 2.4em;
+  font: 700 13px/1 var(--font-display);
+}
+.nudge .countdown-bar {
+  flex: 1;
+  height: 8px;
+  margin: 0;
+}
 .nudge.reward {
+  width: 252px;
+  padding: 10px 12px 10px;
   background: var(--moss-50);
 }
+.nudge.reward .row {
+  gap: 8px;
+  padding-right: 18px;
+}
 .nudge.reward .art {
+  width: 36px;
+  height: 36px;
+  margin: 0;
   background: var(--sun);
+}
+.nudge.reward h3 {
+  font-size: 15px;
+  padding-right: 0;
+  margin-bottom: 2px;
+}
+.nudge.reward p {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.nudge.reward .actions {
+  margin-top: 8px;
+}
+@media (max-width: 360px) {
+  .nudge.reward {
+    width: calc(100vw - 36px);
+  }
 }
 .ring {
   background: conic-gradient(var(--moss-700) 0 var(--p, 0%), #fff7cc var(--p, 0%) 100%);

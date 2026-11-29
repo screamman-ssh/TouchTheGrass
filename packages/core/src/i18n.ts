@@ -56,6 +56,7 @@ const en = {
   'rew.keep': 'Keep browsing',
   'rew.surprise': 'Surprise me',
   'rew.alwaysRandom': 'Always pick for me',
+  'rew.countdown': '{n}s',
   // popup
   'pop.grass': 'Grass height',
   'pop.fullIn': 'Full cover in about {n} min',
@@ -121,7 +122,7 @@ const en = {
   'set.modePaused': 'Paused',
   'set.seedPick': 'Reward seeds',
   'set.seedPickHint':
-    'When you earn a seed from a break, pick the flower yourself or let TouchTheGrass choose — kinds you have fewer of are a bit more likely.',
+    'When you earn a seed from a break, pick the flower yourself or let TouchTheGrass choose — kinds you have fewer of are a bit more likely. In choose mode you have 15 seconds; after that we pick for you.',
   'set.seedPickRandom': 'Pick for me',
   'set.seedPickChoose': 'Let me choose',
   'set.grow': 'Grass growth',
@@ -220,6 +221,7 @@ const th: Record<MsgKey, string> = {
   'rew.keep': 'ท่องเว็บต่อ',
   'rew.surprise': 'สุ่มให้หน่อย',
   'rew.alwaysRandom': 'ให้เลือกให้ฉันเสมอ',
+  'rew.countdown': '{n} วินาที',
   'pop.grass': 'ความสูงของหญ้า',
   'pop.fullIn': 'หญ้าจะเต็มจอในอีกประมาณ {n} นาที',
   'pop.fullNow': 'หญ้าโตเต็มที่แล้ว — ได้เวลาพัก',
@@ -280,7 +282,7 @@ const th: Record<MsgKey, string> = {
   'set.modePaused': 'หยุด',
   'set.seedPick': 'เมล็ดรางวัล',
   'set.seedPickHint':
-    'เมื่อได้เมล็ดจากพักเบรก จะเลือกดอกเอง หรือให้ TouchTheGrass เลือกให้ — ชนิดที่คุณมีน้อยจะมีโอกาสมากขึ้นเล็กน้อย',
+    'เมื่อได้เมล็ดจากพักเบรก จะเลือกดอกเอง หรือให้ TouchTheGrass เลือกให้ — ชนิดที่คุณมีน้อยจะมีโอกาสมากขึ้นเล็กน้อย โหมดเลือกเองมีเวลา 15 วินาที หมดเวลาแล้วเราจะเลือกให้',
   'set.seedPickRandom': 'เลือกให้ฉัน',
   'set.seedPickChoose': 'ให้ฉันเลือก',
   'set.grow': 'การเติบโตของหญ้า',

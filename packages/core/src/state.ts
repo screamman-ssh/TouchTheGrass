@@ -207,7 +207,7 @@ export type Action =
   | { type: 'waterAll' }
   | { type: 'plant'; plotId: number; kind: FlowerKind }
   | { type: 'careTime'; ms: number; tool: Tool }
-  | { type: 'claimReward'; kind: FlowerKind }
+  | { type: 'claimReward'; kind: FlowerKind; celebrate?: boolean }
   | { type: 'dismissReward' }
   | { type: 'dismissReminder' }
   | { type: 'snoozeReminder' }
@@ -319,13 +319,17 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
     case 'claimReward': {
       if (s.meta.pendingRewards <= 0) return s;
       const { garden, awarded } = awardSeed(s.garden, a.kind);
+      const pending = s.meta.pendingRewards - 1;
       return {
         ...s,
         garden,
         statsDaily: awarded ? bumpDay(s.statsDaily, today, { seedsEarned: awarded }) : s.statsDaily,
         meta: {
           ...s.meta,
-          pendingRewards: s.meta.pendingRewards - 1,
+          pendingRewards: pending,
+          // Celebrate only when requested (auto-pick). A manual click must not
+          // flash the “+1 Kind seed” card — lastClaimedKind would do that.
+          ...(a.celebrate && pending <= 0 ? { lastClaimedKind: a.kind, lastClaimedAt: now } : {}),
         },
       };
     }

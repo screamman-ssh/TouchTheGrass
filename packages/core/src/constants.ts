@@ -17,6 +17,10 @@ export const SCROLL_SCREENS_TO_FULL = 80;
 
 /** Default dwell (ms) of the random-pick seed reward card before it auto-dismisses. */
 export const REWARD_AUTO_DISMISS_MS = 4000;
+/** Time the user has to pick a flower in choose mode before we pick for them. */
+export const REWARD_CHOOSE_MS = 15_000;
+/** Dwell of the short “+1 Daisy seed” confirmation after a choose-mode auto-pick. */
+export const REWARD_CONFIRM_MS = 2000;
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;

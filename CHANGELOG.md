@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The seed reward card is smaller (compact icon, tighter padding, icon-only flower tiles). In choose mode a 15-second countdown runs while the tab is visible; if it runs out — or you hit Keep browsing — we pick a flower for you the same weighted-random way, show a short “+1 Daisy seed” card, and close. The dismiss control is a drawn × (the old character often rendered as an empty square).
 - The landing preview's browser chrome is a single empty tab shape (no window dots, favicon, title, close or address bar).
 - Grass, blades and flowers are laid out from a stored seed and world-x anchored to the left edge of the screen (10 CSS px per stored column), so every tab and reload shows the same meadow. The overlay mounts at `document_start` and draws the first frame from cached storage with no fade-in.
 - The popup tool row no longer shows an Esc label (the Esc key still puts a tool away on the page).
