@@ -47,6 +47,54 @@
   font: 700 19px var(--font-display);
   flex: 1;
 }
+.popup .icon-btn.power {
+  color: #2f7a38;
+}
+.popup .icon-btn.power.is-off {
+  color: #5a3a20;
+  background: #efe8dc;
+}
+.popup .icon-btn.power .pwr {
+  width: 14px;
+  height: 14px;
+  border: 3px solid currentColor;
+  border-radius: 2px;
+  box-sizing: border-box;
+  position: relative;
+}
+.popup .icon-btn.power .pwr::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 3px;
+  height: 10px;
+  margin-left: -1.5px;
+  background: currentColor;
+  box-shadow: 0 0 0 2px var(--white);
+}
+.popup .icon-btn.power.is-off .pwr::before {
+  box-shadow: 0 0 0 2px #efe8dc;
+}
+.popup .disabled-card {
+  margin: 4px 0 8px;
+  padding: 16px 14px 14px;
+  background: #efe8dc;
+  box-shadow:
+    0 -3px 0 0 var(--ink),
+    0 3px 0 0 var(--ink),
+    -3px 0 0 0 var(--ink),
+    3px 0 0 0 var(--ink);
+}
+.popup .disabled-card h2 {
+  margin: 0 0 8px;
+  font: 700 18px var(--font-display);
+}
+.popup .disabled-card p {
+  margin: 0;
+  font: 650 13px/1.45 var(--font-body);
+  color: var(--ink-3);
+}
 .popup .master {
   display: flex;
   align-items: center;

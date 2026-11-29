@@ -21,10 +21,22 @@ export default defineBackground(() => {
     return queue;
   }
 
+  const ICON_SIZES = [16, 32, 48, 96, 128] as const;
+  function iconPath(disabled: boolean): Record<string, string> {
+    const suffix = disabled ? '-disabled' : '';
+    return Object.fromEntries(ICON_SIZES.map((n) => [String(n), `icon/${n}${suffix}.png`]));
+  }
+
   async function updateBadge(s: TtgState) {
     const pct = Math.round(coverage(s.grassState.columns) * 100);
     try {
-      if (!s.settings.overlayEnabled) {
+      await browser.action.setIcon({ path: iconPath(!s.settings.extensionEnabled) });
+      if (!s.settings.extensionEnabled) {
+        // Distinct from the overlay-pause "OFF" badge: grey icon + "X".
+        await browser.action.setBadgeText({ text: 'X' });
+        await browser.action.setBadgeBackgroundColor({ color: '#3a3a3a' });
+        await browser.action.setBadgeTextColor?.({ color: '#e6e6e6' });
+      } else if (!s.settings.overlayEnabled) {
         await browser.action.setBadgeText({ text: 'OFF' });
         await browser.action.setBadgeBackgroundColor({ color: '#5a3a20' });
         await browser.action.setBadgeTextColor?.({ color: '#fff4d8' });
@@ -34,7 +46,7 @@ export default defineBackground(() => {
         await browser.action.setBadgeTextColor?.({ color: '#ffffff' });
       }
     } catch {
-      /* badge APIs are best-effort */
+      /* badge / icon APIs are best-effort */
     }
   }
 

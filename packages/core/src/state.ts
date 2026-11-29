@@ -8,7 +8,7 @@ import {
   SNOOZE_MS,
   type FlowerKind,
 } from './constants';
-import { dayKey } from './dates';
+import { addDays, dayKey, daysBetween } from './dates';
 import { advanceFlowers, applyNeglect, awardSeed, emptyGarden, emptyPlot, plant, water } from './garden';
 import { emptyColumns, growColumns, mowRange, openTimeFromGap, pullPatch, resample } from './growth';
 import { bumpDay, prune } from './stats';
@@ -32,6 +32,7 @@ export function defaultSettings(lang?: string): Settings {
     reminderMinutes: 20,
     reminderEnabled: true,
     overlayEnabled: true,
+    extensionEnabled: true,
     excludedHosts: [],
     locale: defaultLocale(lang),
     wind: DEFAULT_WIND,
@@ -83,12 +84,40 @@ export function normalize(raw: Partial<TtgState> | undefined, now: number, lang?
   };
 }
 
+/** Keep watering dates in place across a disabled gap so wilt/loss does not apply for that period. */
+function holdWateringDates(s: TtgState, now: number): TtgState['garden'] {
+  const shift = daysBetween(dayKey(s.meta.lastTickAt), dayKey(now));
+  if (shift === 0) return s.garden;
+  return {
+    ...s.garden,
+    plots: s.garden.plots.map((p) =>
+      p.lastWateredOn ? { ...p, lastWateredOn: addDays(p.lastWateredOn, shift) } : p,
+    ),
+  };
+}
+
+/**
+ * While the extension is disabled, advance lastTickAt (and watering dates) so the
+ * disabled gap is not later counted as open time, away time, or missed watering days.
+ */
+function tickWhileDisabled(s: TtgState, now: number): TtgState {
+  const garden = holdWateringDates(s, now);
+  if (s.meta.lastTickAt === now && !s.meta.reminderDue && garden === s.garden) return s;
+  return {
+    ...s,
+    garden,
+    meta: { ...s.meta, lastTickAt: now, reminderDue: false },
+  };
+}
+
 /**
  * The background clock. Applies elapsed open time (grass growth, reminder, browser minutes) and
  * away time (flowers), plus daily wilt/loss. Call on every alarm and on startup / wake.
  * `browserJustStarted` forces the whole gap to count as closed time.
+ * While the extension is disabled the clock freezes and the gap is discarded.
  */
 export function tick(s: TtgState, now: number, browserJustStarted = false): TtgState {
+  if (!s.settings.extensionEnabled) return tickWhileDisabled(s, now);
   const gap = now - s.meta.lastTickAt;
   const { openMs, awayMs } = browserJustStarted
     ? { openMs: 0, awayMs: Math.max(0, gap) }
@@ -140,8 +169,20 @@ export type Action =
   | { type: 'reset' };
 
 /** Pure reducer for every user action. The background worker is the only writer. */
+const DISABLED_BLOCKED = new Set<Action['type']>([
+  'mow',
+  'pull',
+  'water',
+  'waterAll',
+  'plant',
+  'careTime',
+  'break',
+  'claimReward',
+]);
+
 export function reduce(s: TtgState, a: Action, now: number): TtgState {
   const today = dayKey(now);
+  if (!s.settings.extensionEnabled && DISABLED_BLOCKED.has(a.type)) return s;
   switch (a.type) {
     case 'setTool':
       return { ...s, meta: { ...s.meta, tool: a.tool, seed: a.tool === 'off' ? s.meta.seed : null } };
@@ -229,6 +270,7 @@ export function sanitizeSettings(x: Settings): Settings {
     reminderMinutes: num(x.reminderMinutes, 5, 60, 20),
     reminderEnabled: !!x.reminderEnabled,
     overlayEnabled: !!x.overlayEnabled,
+    extensionEnabled: x.extensionEnabled !== false,
     excludedHosts: Array.isArray(x.excludedHosts)
       ? [...new Set(x.excludedHosts.map(normalizeHost).filter(Boolean) as string[])].sort()
       : [],

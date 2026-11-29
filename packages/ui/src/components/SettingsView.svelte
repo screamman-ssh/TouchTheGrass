@@ -69,6 +69,20 @@
 <div class="cols">
   <div class="col">
     <section class="card pxb">
+      <h2>{t('set.disable')}</h2>
+      <div class="setrow">
+        <span class="l">{t('set.disableHint')}</span>
+        <Toggle
+          on={s.extensionEnabled}
+          label={t('set.disable')}
+          onText={t('on')}
+          offText={t('off')}
+          onchange={(on) => set({ extensionEnabled: on })}
+        />
+      </div>
+    </section>
+
+    <section class="card pxb">
       <h2><Spr name="tuft" ui scale={2} />{t('set.show')}</h2>
       <div class="setrow">
         <span class="l">{t('set.showHint')}</span>

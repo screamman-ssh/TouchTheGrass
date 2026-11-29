@@ -50,7 +50,8 @@ export default defineContentScript({
     let overlay: OverlayController | null = null;
     const css = shadowCss();
 
-    const visible = (s: TtgState) => s.settings.overlayEnabled && !isExcluded(s.settings, location.hostname);
+    const visible = (s: TtgState) =>
+      s.settings.extensionEnabled && s.settings.overlayEnabled && !isExcluded(s.settings, location.hostname);
     function sync() {
       if (visible(state)) {
         if (!overlay) {

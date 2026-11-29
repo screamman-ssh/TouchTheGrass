@@ -27,3 +27,10 @@ export function lastDays(today: string, n: number): string[] {
   }
   return out;
 }
+
+/** Shift a YYYY-MM-DD key by `n` local/UTC calendar days (DST-safe, same rule as `lastDays`). */
+export function addDays(key: string, n: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + n));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
