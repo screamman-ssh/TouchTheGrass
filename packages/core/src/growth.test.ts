@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MINUTE } from './constants';
-import { coverage, emptyColumns, growColumns, mowRange, openTimeFromGap, pullPatch } from './growth';
+import {
+  coverage,
+  emptyColumns,
+  growColumns,
+  heightFromWorldY,
+  mowRange,
+  openTimeFromGap,
+  pullPatch,
+} from './growth';
 import { defaultState, tick } from './state';
 
 describe('growth', () => {
@@ -37,5 +45,28 @@ describe('growth', () => {
     const pulled = pullPatch(full, 0.5, 0.03);
     expect(pulled[50]).toBe(0);
     expect(pulled[10]).toBe(1);
+  });
+
+  it('cuts columns to the stroke height and leaves shorter ones alone', () => {
+    const cols = new Array(10).fill(0.8);
+    const mid = mowRange(cols, 0.2, 0.6, 0.4);
+    expect(mid[0]).toBe(0.8);
+    expect(mid[4]).toBeCloseTo(0.4);
+    expect(mid[9]).toBe(0.8);
+    const high = mowRange(cols, 0, 1, 0.9);
+    expect(high.every((h) => h === 0.8)).toBe(true);
+    const low = mowRange(cols, 0, 1, 0.1);
+    expect(low.every((h) => h === 0.1)).toBe(true);
+  });
+
+  it('maps a cut Y from the dirt (0) up to the top of the canvas (1)', () => {
+    const H = 100;
+    const dirt = 2;
+    expect(heightFromWorldY(H, H, dirt)).toBe(0);
+    expect(heightFromWorldY(H - dirt, H, dirt)).toBe(0);
+    expect(heightFromWorldY(0, H, dirt)).toBe(1);
+    expect(heightFromWorldY((H - dirt) / 2, H, dirt)).toBeCloseTo(0.5);
+    expect(heightFromWorldY(-10, H, dirt)).toBe(1);
+    expect(heightFromWorldY(H + 10, H, dirt)).toBe(0);
   });
 });

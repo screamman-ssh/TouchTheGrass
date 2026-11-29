@@ -69,6 +69,20 @@
 <div class="cols">
   <div class="col">
     <section class="card pxb">
+      <h2><Spr name="tuft" ui scale={2} />{t('set.show')}</h2>
+      <div class="setrow">
+        <span class="l">{t('set.showHint')}</span>
+        <Toggle
+          on={s.overlayEnabled}
+          label={t('set.show')}
+          onText={t('on')}
+          offText={t('off')}
+          onchange={(on) => set({ overlayEnabled: on })}
+        />
+      </div>
+    </section>
+
+    <section class="card pxb">
       <h2><Spr name="tuft" ui scale={2} />{t('set.grow')}</h2>
       <div class="setrow">
         <label class="l" for="ttg-growth">{t('set.ttf')}</label>
@@ -199,16 +213,6 @@
           >
         </div>
         <span class="hint" style="margin:0;max-width:250px">{t('set.langHint')}</span>
-      </div>
-      <div class="setrow">
-        <span class="l">{t('set.show')}</span>
-        <Toggle
-          on={s.overlayEnabled}
-          label={t('set.show')}
-          onText={t('on')}
-          offText={t('off')}
-          onchange={(on) => set({ overlayEnabled: on })}
-        />
       </div>
       {#if reduced}<p class="hint">prefers-reduced-motion ✓</p>{/if}
     </section>

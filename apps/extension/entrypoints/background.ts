@@ -24,9 +24,15 @@ export default defineBackground(() => {
   async function updateBadge(s: TtgState) {
     const pct = Math.round(coverage(s.grassState.columns) * 100);
     try {
-      await browser.action.setBadgeText({ text: s.settings.overlayEnabled ? `${pct}%` : '' });
-      await browser.action.setBadgeBackgroundColor({ color: s.meta.reminderDue ? '#e05040' : '#2f7a38' });
-      await browser.action.setBadgeTextColor?.({ color: '#ffffff' });
+      if (!s.settings.overlayEnabled) {
+        await browser.action.setBadgeText({ text: 'OFF' });
+        await browser.action.setBadgeBackgroundColor({ color: '#5a3a20' });
+        await browser.action.setBadgeTextColor?.({ color: '#fff4d8' });
+      } else {
+        await browser.action.setBadgeText({ text: `${pct}%` });
+        await browser.action.setBadgeBackgroundColor({ color: s.meta.reminderDue ? '#e05040' : '#2f7a38' });
+        await browser.action.setBadgeTextColor?.({ color: '#ffffff' });
+      }
     } catch {
       /* badge APIs are best-effort */
     }

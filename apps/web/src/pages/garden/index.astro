@@ -1,11 +1,17 @@
 ---
-import Base from '../../layouts/Base.astro';
-import AppIsland from '../../components/AppIsland.svelte';
-const base = import.meta.env.BASE_URL;
+const dest = import.meta.env.BASE_URL;
 ---
 
-<Base title="TouchTheGrass · Garden" active="garden">
-  <main>
-    <AppIsland client:only="svelte" page="garden" installHref={`${base}#install`} />
-  </main>
-</Base>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content={`0;url=${dest}`} />
+    <title>TouchTheGrass</title>
+    <script is:inline define:vars={{ dest }}>
+      location.replace(dest);
+    </script>
+  </head>
+  <body>
+    <p><a href={dest}>TouchTheGrass</a></p>
+  </body>
+</html>

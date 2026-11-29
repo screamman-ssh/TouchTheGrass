@@ -40,14 +40,27 @@ export function minutesToFullCover(columns: number[], minutesToFull: number): nu
   return Math.max(0, (1 - coverage(columns)) * minutesToFull);
 }
 
-/** Scissors: lower every column in [from, to] (fractions of the width, 0..1) to stubble. */
-export function mowRange(columns: number[], from: number, to: number, floor = MOW_FLOOR): number[] {
+/** Scissors: lower every column in [from, to] (fractions of the width, 0..1)
+ * to `height` (0..1). Columns already shorter than `height` are left alone,
+ * so a high stroke leaves tall grass that a lower stroke would have shortened.
+ * The default height is stubble (`MOW_FLOOR`). */
+export function mowRange(columns: number[], from: number, to: number, height = MOW_FLOOR): number[] {
   const n = columns.length;
+  const cut = clamp01(height);
   const a = Math.max(0, Math.floor(Math.min(from, to) * n));
   const b = Math.min(n - 1, Math.ceil(Math.max(from, to) * n));
   const out = columns.slice();
-  for (let i = a; i <= b; i++) out[i] = Math.min(out[i], floor);
+  for (let i = a; i <= b; i++) out[i] = Math.min(out[i], cut);
   return out;
+}
+
+/** Map a world-space Y (0 at the top of the meadow canvas) to a 0..1 cut height.
+ * The dirt strip sits at the bottom `dirtH` world pixels: Y at the dirt is 0,
+ * Y at the top of the canvas is 1. */
+export function heightFromWorldY(y: number, worldH: number, dirtH = 2): number {
+  const usable = worldH - dirtH;
+  if (!(usable > 0) || !Number.isFinite(y)) return 0;
+  return clamp01((usable - y) / usable);
 }
 
 /** Hand: yank a patch centred at `center` (0..1) with `radius` as a fraction of the width. */

@@ -3,7 +3,14 @@
  * imageSmoothingEnabled = false. Ported from the portfolio-site GrassOverlay and extended so the grass
  * grows from a ground strip to the full viewport, driven by a stored column height field.
  */
-import { FLOWER_KINDS, MOW_FLOOR, type FlowerKind, type PlotStatus, type WindSpeed } from '@ttg/core';
+import {
+  FLOWER_KINDS,
+  MOW_FLOOR,
+  heightFromWorldY,
+  type FlowerKind,
+  type PlotStatus,
+  type WindSpeed,
+} from '@ttg/core';
 import { PIXEL, springStep, targetPose, windAt } from './physics';
 import { hexRgba, plantPixels } from './sprites';
 import { bladeGrowthTraits, bladeProgress, hash01 } from './vary';
@@ -70,7 +77,7 @@ export interface GrassOptions {
   mode?: EngineMode;
   /** Draw a single static frame (previews). */
   still?: boolean;
-  onMow?: (from: number, to: number) => void;
+  onMow?: (from: number, to: number, height: number) => void;
   onPull?: (center: number, radius: number) => void;
   onWater?: (plotId: number | null) => void;
   onPlant?: (plotId: number) => void;
@@ -131,7 +138,7 @@ export interface GrassEngine {
   setReducedMotion(r: boolean): void;
   setWind(wind: WindSpeed): void;
   /** Tool gestures, in CSS px relative to the canvas. */
-  mowAt(cssX: number, prevCssX?: number): void;
+  mowAt(cssX: number, cssY: number, prevCssX?: number): void;
   pullAt(cssX: number): void;
   waterAt(cssX: number, cssY: number): number | null;
   plantAt(cssX: number): number | null;
@@ -564,17 +571,21 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
         draw();
       }
     },
-    mowAt(cssX, prevCssX) {
+    mowAt(cssX, cssY, prevCssX) {
       const x = cssX / PIXEL;
       const px0 = (prevCssX ?? cssX) / PIXEL;
+      const y = cssY / PIXEL;
       const r = 4;
       const from = (Math.min(x, px0) - r) / W;
       const to = (Math.max(x, px0) + r) / W;
+      const cut = heightFromWorldY(y, H, DIRT_H);
       const tallest = colH(x);
-      setLocalColumns(from, to, MOW_FLOOR);
-      if (tallest > MOW_FLOOR + 0.01)
-        spawn(3, x, H - Math.max(6, tallest * H * 0.5), DAY[1].tip, r * 2, -1.3, 0.12, 22);
-      o.onMow?.(clamp(from, 0, 1), clamp(to, 0, 1));
+      setLocalColumns(from, to, cut);
+      if (tallest > cut + 0.01) {
+        const cutY = H - DIRT_H - cut * (H - DIRT_H);
+        spawn(3, x, cutY, DAY[1].tip, r * 2, -1.3, 0.12, 22);
+      }
+      o.onMow?.(clamp(from, 0, 1), clamp(to, 0, 1), cut);
     },
     pullAt(cssX) {
       const x = cssX / PIXEL;

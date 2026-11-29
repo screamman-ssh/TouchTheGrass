@@ -61,7 +61,6 @@ export default defineContentScript({
             onAction: (a) => {
               dispatch(a).catch(() => {});
             },
-            openGarden: () => window.open(browser.runtime.getURL('/options.html#garden'), '_blank'),
           });
         } else overlay.update(state);
       } else if (overlay) {

@@ -125,7 +125,7 @@ export function tick(s: TtgState, now: number, browserJustStarted = false): TtgS
 export type Action =
   | { type: 'setTool'; tool: Tool }
   | { type: 'setSeed'; seed: FlowerKind | null }
-  | { type: 'mow'; from: number; to: number }
+  | { type: 'mow'; from: number; to: number; height?: number }
   | { type: 'pull'; center: number; radius: number }
   | { type: 'water'; plotId: number }
   | { type: 'waterAll' }
@@ -148,7 +148,10 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
     case 'setSeed':
       return { ...s, meta: { ...s.meta, seed: a.seed, tool: a.seed ? 'off' : s.meta.tool } };
     case 'mow':
-      return { ...s, grassState: { ...s.grassState, columns: mowRange(s.grassState.columns, a.from, a.to) } };
+      return {
+        ...s,
+        grassState: { ...s.grassState, columns: mowRange(s.grassState.columns, a.from, a.to, a.height) },
+      };
     case 'pull':
       return {
         ...s,

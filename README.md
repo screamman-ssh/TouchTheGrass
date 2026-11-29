@@ -1,23 +1,23 @@
 # TouchTheGrass
 
-A tiny pixel meadow grows along the bottom of every web page the longer you keep your browser open. Mow it with scissors, yank patches by hand, water and plant a little garden, and take a real break from the screen.
+A tiny pixel meadow grows along the bottom of every web page the longer you keep your browser open. Mow it with scissors, yank patches by hand, plant flowers on the dirt line, and take a real break from the screen.
 
-- **Free, open source (MIT), no account.** Everything stays in your browser (`chrome.storage.local`); nothing is sent to a server.
+- **Free, no account.** Everything stays in your browser (`chrome.storage.local`); nothing is sent to a server.
 - **Browser extension** for Chrome, Edge and Firefox (Manifest V3).
-- **Website** at <https://screamman-ssh.github.io/TouchTheGrass/>: landing page, plus Garden, Stats and Settings pages that read your data from the installed extension on the same device.
+- **Website** at <https://screamman-ssh.github.io/TouchTheGrass/>: landing page, plus Stats and Settings pages that read your data from the installed extension on the same device.
 - English and Thai (ไทย).
 
 ## Repository layout
 
 ```
 apps/
-  extension/      WXT extension: background worker, grass overlay, popup, options (Garden/Stats/Settings)
+  extension/      WXT extension: background worker, grass overlay, popup, options (Stats/Settings)
   web/            Astro static site with Svelte 5 islands, deployed to GitHub Pages
   desktop/        Tauri desktop app (placeholder, not built yet)
 packages/
-  core/           State, growth, garden, stats and reminder rules; EN/TH messages; bridge protocol
+  core/           State, growth, flowers, stats and reminder rules; EN/TH messages; bridge protocol
   grass-engine/   Canvas pixel-grass renderer, blade physics, sprites, Shadow DOM overlay
-  ui/             Shared Svelte components and styles (popup, garden, stats with uPlot, settings)
+  ui/             Shared Svelte components and styles (popup, stats with uPlot, settings)
 scripts/          make-icons.mjs; release-version.mjs (bumps X.Y.Z, changelog, tag)
 ```
 
@@ -73,7 +73,7 @@ Pin the extension, open any normal web page and keep browsing: the grass grows a
 
 - The **background service worker** is the only writer of state. An alarm ticks every 30 s; growth only counts while the browser is open (gaps longer than 3 minutes count as closed or asleep, and the grass freezes).
 - Grass reaches full cover after the "time to full cover" setting (default 40 minutes of open browser time). Cutting 20% of it or 15 s of care counts as a **break** and earns a seed.
-- **Garden:** 12 plots. A flower moves up one stage per 8 hours away. Water once a day: 1 day missed = thirsty, 2 = wilted, 3 = lost (the plot frees up).
+- **Flowers:** 12 plots on the dirt line. A flower moves up one stage per 8 hours away. Water once a day: 1 day missed = thirsty, 2 = wilted, 3 = lost (the plot frees up).
 - The **website** talks to the extension with `window.postMessage` (protocol v1). The extension's bridge script only runs on `https://screamman-ssh.github.io/TouchTheGrass/*`, and only a short allow-list of actions is accepted.
 
 ## Deploying the website (GitHub Pages)

@@ -4,7 +4,7 @@ import { isExcluded, normalizeHost, defaultSettings } from './state';
 
 describe('bridge security', () => {
   it('requires the official origin and the /TouchTheGrass/ path', () => {
-    expect(isOfficialPage('https://screamman-ssh.github.io', '/TouchTheGrass/garden/')).toBe(true);
+    expect(isOfficialPage('https://screamman-ssh.github.io', '/TouchTheGrass/stats/')).toBe(true);
     expect(isOfficialPage('https://screamman-ssh.github.io', '/other-project/')).toBe(false);
     expect(isOfficialPage('https://evil.example', '/TouchTheGrass/')).toBe(false);
   });

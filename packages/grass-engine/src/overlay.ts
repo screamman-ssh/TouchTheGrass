@@ -32,7 +32,6 @@ export interface OverlayOptions {
   css: string;
   state: TtgState;
   onAction: (a: Action) => void;
-  openGarden?: () => void;
   reducedMotion?: boolean;
   /** Container to attach the host to (default document.documentElement). */
   container?: HTMLElement;
@@ -129,7 +128,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     reducedMotion: reduced,
     plots: overlayPlots(state),
     mode: modeOf(state),
-    onMow: (from, to) => opts.onAction({ type: 'mow', from, to }),
+    onMow: (from, to, height) => opts.onAction({ type: 'mow', from, to, height }),
     onPull: (center, radius) => opts.onAction({ type: 'pull', center, radius }),
     onWater: (id) => {
       if (id != null && !wateredThisSession.has(id)) {
@@ -256,7 +255,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
       nudge.innerHTML = `<button type="button" class="icon-btn x" data-act="hide-reward" aria-label="${esc(t('rem.dismiss'))}" style="width:30px;height:30px">✕</button>
 <div class="row"><div class="art">${sprHTML('seed', 0, 5, 'poppy')}</div><div><h3>${esc(t('rew.title'))}</h3><p>${lastCut ? esc(t('rew.cut', lastCut)) + ' ' : ''}${esc(full ? t('rew.full') : t('rew.body'))}</p></div></div>
 ${full ? '' : `<div class="kinds">${kinds}</div>`}
-<div class="actions"><button type="button" class="btn sm" data-act="garden">${esc(t('rew.garden'))}</button><button type="button" class="btn sm ghost" data-act="hide-reward">${esc(t('rew.keep'))}</button></div>`;
+<div class="actions"><button type="button" class="btn sm" data-act="hide-reward">${esc(t('rew.keep'))}</button></div>`;
       return;
     }
     if (state.meta.reminderDue && !reminderHidden) {
@@ -366,7 +365,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     if (mode === 'scissors') {
       dragging = true;
       prevX = x;
-      engine.mowAt(x);
+      engine.mowAt(x, y);
       playFrames('scissors', [1, 2, 1, 0], 70, 0);
       canvas.setPointerCapture?.(e.pointerId);
     } else if (mode === 'hand') {
@@ -416,7 +415,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     lastPtr.y = e.clientY;
     if (mode !== 'browse') cursor.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
     if (dragging && mode === 'scissors' && e.buttons & 1) {
-      engine.mowAt(e.clientX, prevX ?? e.clientX);
+      engine.mowAt(e.clientX, e.clientY, prevX ?? e.clientX);
       prevX = e.clientX;
       if (++snipTick % 3 === 0) {
         cursorFrame('scissors', (snipTick / 3) % 2 ? 2 : 1);
@@ -486,10 +485,6 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
         state = { ...state, meta: { ...state.meta, tool: 'scissors' } };
         opts.onAction({ type: 'setTool', tool: 'scissors' });
         renderAll();
-        break;
-      case 'garden':
-        rewardHiddenAt = state.meta.pendingRewards;
-        opts.openGarden?.();
         break;
       case 'hide-reward':
         rewardHiddenAt = state.meta.pendingRewards;

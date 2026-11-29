@@ -8,11 +8,11 @@
     type Locale,
     type TtgState,
   } from '@ttg/core';
-  import { GardenView, NeedExtension, SettingsView, StatsView } from '@ttg/ui';
+  import { NeedExtension, SettingsView, StatsView } from '@ttg/ui';
   import { getSnapshot, send, subscribe } from '../lib/bridge';
   import { getLocale, onLocale, setLocale } from '../lib/locale';
 
-  let { page, installHref }: { page: 'garden' | 'stats' | 'settings'; installHref: string } = $props();
+  let { page, installHref }: { page: 'stats' | 'settings'; installHref: string } = $props();
 
   let snap = $state<TtgState | null>(null);
   let loading = $state(true);
@@ -46,8 +46,6 @@
   <p class="muted" style="padding:40px 0">…</p>
 {:else if !snap}
   <NeedExtension {t} {installHref} />
-{:else if page === 'garden'}
-  <GardenView state={snap} {t} {dispatch} />
 {:else if page === 'stats'}
   <StatsView state={snap} {t} />
 {:else}
