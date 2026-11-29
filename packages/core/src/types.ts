@@ -7,6 +7,16 @@ export const WIND_SPEEDS = ['off', 'calm', 'gentle', 'breezy'] as const;
 export type WindSpeed = (typeof WIND_SPEEDS)[number];
 export const DEFAULT_WIND: WindSpeed = 'gentle';
 
+/** What drives grass growth. */
+export const GROWTH_MODES = ['screentime', 'scrolling', 'paused'] as const;
+export type GrowthMode = (typeof GROWTH_MODES)[number];
+export const DEFAULT_GROWTH_MODE: GrowthMode = 'screentime';
+
+/** How a seed earned from a break is assigned a flower kind. */
+export const SEED_PICKS = ['random', 'choose'] as const;
+export type SeedPick = (typeof SEED_PICKS)[number];
+export const DEFAULT_SEED_PICK: SeedPick = 'random';
+
 export interface Settings {
   growthMinutesToFull: number;
   reminderMinutes: number;
@@ -18,17 +28,23 @@ export interface Settings {
   locale: Locale;
   /** Sway speed of the grass. Off keeps the meadow still. */
   wind: WindSpeed;
+  /** What causes the grass to grow. */
+  growthMode: GrowthMode;
+  /** How a break-reward seed is assigned a flower kind. Default is a random (fewest-first) pick. */
+  seedPick: SeedPick;
   /** Toolbox left position as a 0..1 fraction of the travel range (survives resize). */
   toolboxX: number;
-  /** Toolbox height within the ground band, 0..1 (0 = bottom). */
+  /** Ignored at rest (the crate always settles on the grass). Kept so a mid-drag persist is harmless. */
   toolboxY: number;
 }
 
 export interface GrassState {
-  /** Height field, 0..1 per column. */
+  /** Height field, 0..1 per column. Column 0 is the left edge of the screen. */
   columns: number[];
   /** Epoch ms of the last growth apply. */
   updatedAt: number;
+  /** Meadow layout seed. Blade placement and wildflowers hash this with world-x so every tab agrees. */
+  seed: number;
 }
 
 export type FlowerStage = 'seed' | 'sprout' | 'bloom';
@@ -77,6 +93,10 @@ export interface Meta {
   tool: Tool;
   /** Selected seed kind while planting (tool must be 'off'). */
   seed: FlowerKind | null;
+  /** Last flower kind awarded by a break (for the random-pick celebration card). */
+  lastClaimedKind: FlowerKind | null;
+  /** Epoch ms of that award; 0 if none / dismissed. */
+  lastClaimedAt: number;
 }
 
 export interface TtgState {

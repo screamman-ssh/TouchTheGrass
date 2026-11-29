@@ -21,12 +21,31 @@ const listed = listedStores();
       </div>
       <div class="demo">
         <div class="mini pxb raised">
-          <div class="skel">
-            <i class="h"></i><div class="col"><i></i><i></i><i style="width:80%"></i><i></i></div><i
-              class="btn"></i>
+          <div class="bchrome" aria-hidden="true">
+            <div class="bchrome-title">
+              <div class="bchrome-dots"><i></i><i></i><i></i></div>
+              <div class="bchrome-tabs">
+                <div class="btab on">
+                  <span class="bfav"></span>
+                  <span class="btitle">Your favorite site</span>
+                  <span class="bclose">×</span>
+                </div>
+                <span class="bnew">+</span>
+              </div>
+            </div>
+            <div class="bchrome-bar">
+              <span class="block" title="Secure"></span>
+              <span class="burl">your-favorite-site.example</span>
+            </div>
           </div>
-          <canvas id="demoG" aria-hidden="true"></canvas>
-          <Px name="toolbox" set="tool" s={6} class="demo-box" />
+          <div class="bchrome-page">
+            <div class="skel">
+              <i class="h"></i><div class="col"><i></i><i></i><i style="width:80%"></i><i></i></div><i
+                class="btn"></i>
+            </div>
+            <canvas id="demoG" aria-hidden="true"></canvas>
+            <Px name="toolbox" set="tool" s={6} class="demo-box" />
+          </div>
         </div>
       </div>
     </div>
@@ -266,6 +285,149 @@ const listed = listedStores();
     height: 100%;
     overflow: hidden;
     background: #fff;
+    display: flex;
+    flex-direction: column;
+  }
+  .bchrome {
+    flex: none;
+    background: #e8dcc0;
+    border-bottom: 3px solid var(--ink);
+    font-family: var(--font-body);
+    color: var(--ink);
+  }
+  .bchrome-title {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 8px 8px 0;
+    min-height: 36px;
+  }
+  .bchrome-dots {
+    display: flex;
+    gap: 5px;
+    padding: 0 4px 10px;
+    flex: none;
+  }
+  .bchrome-dots i {
+    width: 10px;
+    height: 10px;
+    background: #c45c48;
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+  .bchrome-dots i:nth-child(2) {
+    background: #e0a020;
+  }
+  .bchrome-dots i:nth-child(3) {
+    background: #3a9848;
+  }
+  .bchrome-tabs {
+    display: flex;
+    align-items: flex-end;
+    gap: 0;
+    min-width: 0;
+    flex: 1;
+  }
+  .btab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    background: #d8ccb0;
+    padding: 6px 8px 7px;
+    margin-bottom: -3px;
+    box-shadow:
+      0 -3px 0 0 var(--ink),
+      -3px 0 0 0 var(--ink),
+      3px 0 0 0 var(--ink);
+  }
+  .btab.on {
+    background: #fbf6dc;
+    z-index: 1;
+  }
+  .bfav {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    background: #48a838;
+    box-shadow:
+      0 0 0 2px var(--ink),
+      3px 3px 0 0 #2f7a38;
+  }
+  .btitle {
+    font: 800 12px/1.2 var(--font-display);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .bclose {
+    flex: none;
+    font: 800 14px/1 var(--font-body);
+    width: 14px;
+    text-align: center;
+    opacity: 0.7;
+  }
+  .bnew {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 0 6px 8px;
+    display: grid;
+    place-items: center;
+    background: #fbf6dc;
+    font: 800 16px/1 var(--font-body);
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+  .bchrome-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #fbf6dc;
+    margin: 0;
+    padding: 7px 10px 8px;
+  }
+  .block {
+    flex: none;
+    width: 10px;
+    height: 12px;
+    position: relative;
+    background: #2a2418;
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+  .block::before {
+    content: '';
+    position: absolute;
+    left: 1px;
+    top: -5px;
+    width: 8px;
+    height: 6px;
+    border: 2px solid var(--ink);
+    border-bottom: 0;
+    background: transparent;
+    box-sizing: border-box;
+  }
+  .burl {
+    flex: 1;
+    min-width: 0;
+    font: 700 12px/1.2 var(--font-body);
+    background: #fff;
+    padding: 4px 8px;
+    box-shadow:
+      0 -2px 0 0 var(--ink),
+      0 2px 0 0 var(--ink),
+      -2px 0 0 0 var(--ink),
+      2px 0 0 0 var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bchrome-page {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: #fff;
   }
   .skel {
     position: absolute;
@@ -486,6 +648,20 @@ const listed = listedStores();
     font-weight: 600;
     color: var(--ink-2);
   }
+  @media (max-width: 520px) {
+    .bchrome-dots {
+      display: none;
+    }
+    .bnew {
+      display: none;
+    }
+    .bclose {
+      display: none;
+    }
+    .btab {
+      padding: 5px 6px 6px;
+    }
+  }
   @media (max-width: 900px) {
     .hero .inner {
       grid-template-columns: 1fr;
@@ -499,8 +675,28 @@ const listed = listedStores();
       transform-origin: top right;
     }
     .demo {
-      height: clamp(180px, 28vh, 260px);
-      min-height: 160px;
+      height: clamp(220px, 32vh, 300px);
+      min-height: 200px;
+    }
+    .bchrome-title {
+      padding: 6px 6px 0;
+      min-height: 30px;
+      gap: 6px;
+    }
+    .bchrome-dots i {
+      width: 8px;
+      height: 8px;
+    }
+    .btitle {
+      font-size: 11px;
+    }
+    .bnew {
+      width: 18px;
+      height: 18px;
+      margin-bottom: 6px;
+    }
+    .burl {
+      font-size: 11px;
     }
     .hero h1 {
       font-size: clamp(40px, 11vw, 56px);

@@ -3,20 +3,45 @@ import {
   BREAK_COVERAGE_DROP,
   FLOWER_KINDS,
   GRASS_COLUMNS,
+  MAX_SEEDS,
   MINUTE,
   SCHEMA_VERSION,
   SNOOZE_MS,
   type FlowerKind,
 } from './constants';
 import { addDays, dayKey, daysBetween } from './dates';
-import { advanceFlowers, applyNeglect, awardSeed, emptyGarden, emptyPlot, plant, water } from './garden';
-import { emptyColumns, growColumns, mowRange, openTimeFromGap, pullPatch, resample } from './growth';
+import {
+  advanceFlowers,
+  applyNeglect,
+  awardSeed,
+  emptyGarden,
+  emptyPlot,
+  pickSeedKind,
+  plant,
+  totalSeeds,
+  water,
+} from './garden';
+import {
+  emptyColumns,
+  growColumns,
+  growColumnsByScroll,
+  mowRangeCss,
+  openTimeFromGap,
+  pullPatchCss,
+  resample,
+} from './growth';
 import { sanitizeToolboxPos } from './toolbox';
 import { bumpDay, prune } from './stats';
 import {
+  DEFAULT_GROWTH_MODE,
+  DEFAULT_SEED_PICK,
   DEFAULT_WIND,
+  GROWTH_MODES,
+  SEED_PICKS,
   WIND_SPEEDS,
+  type GrowthMode,
   type Locale,
+  type SeedPick,
   type Settings,
   type Tool,
   type TtgState,
@@ -37,15 +62,22 @@ export function defaultSettings(lang?: string): Settings {
     excludedHosts: [],
     locale: defaultLocale(lang),
     wind: DEFAULT_WIND,
+    growthMode: DEFAULT_GROWTH_MODE,
+    seedPick: DEFAULT_SEED_PICK,
     toolboxX: 0,
     toolboxY: 0,
   };
 }
 
+/** Stable uint32 meadow seed derived from a timestamp so two calls with the same `now` agree. */
+export function meadowSeedFrom(now: number): number {
+  return (Math.imul(now ^ 0x9e3779b9, 1664525) + 1013904223) >>> 0;
+}
+
 export function defaultState(now: number, lang?: string): TtgState {
   return {
     settings: defaultSettings(lang),
-    grassState: { columns: emptyColumns(), updatedAt: now },
+    grassState: { columns: emptyColumns(), updatedAt: now, seed: meadowSeedFrom(now) },
     garden: emptyGarden(),
     statsDaily: {},
     meta: {
@@ -59,6 +91,8 @@ export function defaultState(now: number, lang?: string): TtgState {
       lastAwayStartedAt: 0,
       tool: 'off',
       seed: null,
+      lastClaimedKind: null,
+      lastClaimedAt: 0,
     },
   };
 }
@@ -80,6 +114,10 @@ export function normalize(raw: Partial<TtgState> | undefined, now: number, lang?
       ...d.grassState,
       ...(raw.grassState ?? {}),
       columns: resample(raw.grassState?.columns ?? d.grassState.columns, GRASS_COLUMNS),
+      seed:
+        typeof raw.grassState?.seed === 'number' && Number.isFinite(raw.grassState.seed)
+          ? raw.grassState.seed >>> 0
+          : meadowSeedFrom(raw.meta?.installedAt ?? now),
     },
     garden,
     statsDaily: raw.statsDaily ?? {},
@@ -129,10 +167,13 @@ export function tick(s: TtgState, now: number, browserJustStarted = false): TtgS
 
   const next: TtgState = { ...s, meta: { ...s.meta, lastTickAt: now } };
   if (openMs > 0) {
-    next.grassState = {
-      columns: growColumns(s.grassState.columns, openMs, s.settings.growthMinutesToFull),
-      updatedAt: now,
-    };
+    if (s.settings.growthMode === 'screentime') {
+      next.grassState = {
+        ...s.grassState,
+        columns: growColumns(s.grassState.columns, openMs, s.settings.growthMinutesToFull),
+        updatedAt: now,
+      };
+    }
     next.statsDaily = bumpDay(next.statsDaily, today, { browserMinutes: openMs / MINUTE });
     const reminderOpenMs = s.meta.reminderOpenMs + openMs;
     const due =
@@ -158,13 +199,16 @@ export type Action =
   | { type: 'setTool'; tool: Tool }
   | { type: 'setSeed'; seed: FlowerKind | null }
   | { type: 'mow'; from: number; to: number; height?: number }
+  | { type: 'mowBatch'; cuts: { from: number; to: number; height?: number }[] }
   | { type: 'pull'; center: number; radius: number }
+  | { type: 'scroll'; dy: number; screenH: number }
+  | { type: 'break'; roll?: number }
   | { type: 'water'; plotId: number }
   | { type: 'waterAll' }
   | { type: 'plant'; plotId: number; kind: FlowerKind }
   | { type: 'careTime'; ms: number; tool: Tool }
-  | { type: 'break' }
   | { type: 'claimReward'; kind: FlowerKind }
+  | { type: 'dismissReward' }
   | { type: 'dismissReminder' }
   | { type: 'snoozeReminder' }
   | { type: 'updateSettings'; patch: Partial<Settings> }
@@ -174,7 +218,9 @@ export type Action =
 /** Pure reducer for every user action. The background worker is the only writer. */
 const DISABLED_BLOCKED = new Set<Action['type']>([
   'mow',
+  'mowBatch',
   'pull',
+  'scroll',
   'water',
   'waterAll',
   'plant',
@@ -194,14 +240,32 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
     case 'mow':
       return {
         ...s,
-        grassState: { ...s.grassState, columns: mowRange(s.grassState.columns, a.from, a.to, a.height) },
+        grassState: { ...s.grassState, columns: mowRangeCss(s.grassState.columns, a.from, a.to, a.height) },
       };
+    case 'mowBatch': {
+      let columns = s.grassState.columns;
+      for (const cut of a.cuts) columns = mowRangeCss(columns, cut.from, cut.to, cut.height);
+      return { ...s, grassState: { ...s.grassState, columns } };
+    }
     case 'pull':
       return {
         ...s,
-        grassState: { ...s.grassState, columns: pullPatch(s.grassState.columns, a.center, a.radius) },
+        grassState: { ...s.grassState, columns: pullPatchCss(s.grassState.columns, a.center, a.radius) },
         statsDaily: bumpDay(s.statsDaily, today, { pullCount: 1 }),
       };
+    case 'scroll': {
+      if (s.settings.growthMode !== 'scrolling') return s;
+      const dy = Math.abs(a.dy);
+      if (!(dy > 0) || !(a.screenH > 0)) return s;
+      return {
+        ...s,
+        grassState: {
+          ...s.grassState,
+          columns: growColumnsByScroll(s.grassState.columns, dy, a.screenH),
+          updatedAt: now,
+        },
+      };
+    }
     case 'water':
       return { ...s, garden: water(s.garden, a.plotId, today) };
     case 'waterAll':
@@ -218,17 +282,40 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
       return a.tool === 'scissors'
         ? { ...s, statsDaily: bumpDay(s.statsDaily, today, { mowSeconds: Math.round(a.ms / 1000) }) }
         : s;
-    case 'break':
-      return {
+    case 'break': {
+      const nextMeta = {
+        ...s.meta,
+        reminderDue: false,
+        reminderOpenMs: 0,
+      };
+      const next = {
         ...s,
         statsDaily: bumpDay(s.statsDaily, today, { breaks: 1 }),
-        meta: {
-          ...s.meta,
-          pendingRewards: Math.min(3, s.meta.pendingRewards + 1),
-          reminderDue: false,
-          reminderOpenMs: 0,
-        },
+        meta: nextMeta,
       };
+      if (s.settings.seedPick === 'choose') {
+        return {
+          ...next,
+          meta: { ...nextMeta, pendingRewards: Math.min(3, s.meta.pendingRewards + 1) },
+        };
+      }
+      // random (default): pick a kind, award immediately, celebrate with lastClaimedKind
+      if (totalSeeds(s.garden) >= MAX_SEEDS) {
+        return {
+          ...next,
+          meta: { ...nextMeta, pendingRewards: Math.min(3, s.meta.pendingRewards + 1) },
+        };
+      }
+      const roll = typeof a.roll === 'number' ? a.roll : Math.random();
+      const kind = pickSeedKind(s.garden.seeds, roll);
+      const { garden, awarded } = awardSeed(s.garden, kind);
+      return {
+        ...next,
+        garden,
+        statsDaily: awarded ? bumpDay(next.statsDaily, today, { seedsEarned: awarded }) : next.statsDaily,
+        meta: { ...nextMeta, lastClaimedKind: kind, lastClaimedAt: now, pendingRewards: 0 },
+      };
+    }
     case 'claimReward': {
       if (s.meta.pendingRewards <= 0) return s;
       const { garden, awarded } = awardSeed(s.garden, a.kind);
@@ -236,9 +323,14 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
         ...s,
         garden,
         statsDaily: awarded ? bumpDay(s.statsDaily, today, { seedsEarned: awarded }) : s.statsDaily,
-        meta: { ...s.meta, pendingRewards: s.meta.pendingRewards - 1 },
+        meta: {
+          ...s.meta,
+          pendingRewards: s.meta.pendingRewards - 1,
+        },
       };
     }
+    case 'dismissReward':
+      return { ...s, meta: { ...s.meta, lastClaimedKind: null, lastClaimedAt: 0 } };
     case 'dismissReminder':
       return { ...s, meta: { ...s.meta, reminderDue: false, reminderOpenMs: 0 } };
     case 'snoozeReminder':
@@ -280,6 +372,12 @@ export function sanitizeSettings(x: Settings): Settings {
       : [],
     locale: x.locale === 'th' ? 'th' : 'en',
     wind: (WIND_SPEEDS as readonly string[]).includes(x.wind) ? (x.wind as WindSpeed) : DEFAULT_WIND,
+    growthMode: (GROWTH_MODES as readonly string[]).includes(x.growthMode)
+      ? (x.growthMode as GrowthMode)
+      : DEFAULT_GROWTH_MODE,
+    seedPick: (SEED_PICKS as readonly string[]).includes(x.seedPick)
+      ? (x.seedPick as SeedPick)
+      : DEFAULT_SEED_PICK,
     toolboxX: toolbox.x,
     toolboxY: toolbox.y,
   };

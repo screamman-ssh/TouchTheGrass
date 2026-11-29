@@ -1,4 +1,12 @@
-import { GRASS_COLUMNS, MAX_OPEN_GAP_MS, MINUTE, MOW_FLOOR, PULL_FLOOR } from './constants';
+import {
+  COLUMN_CSS_PX,
+  GRASS_COLUMNS,
+  MAX_OPEN_GAP_MS,
+  MINUTE,
+  MOW_FLOOR,
+  PULL_FLOOR,
+  SCROLL_SCREENS_TO_FULL,
+} from './constants';
 
 export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -92,4 +100,61 @@ export function coverageWord(c: number): CoverageWord {
   if (c < 0.65) return 'knee';
   if (c < 0.95) return 'waist';
   return 'full';
+}
+
+/** Column index for a CSS x from the left edge of the viewport. */
+export function columnIndexFromCss(cssX: number, columns = GRASS_COLUMNS, colPx = COLUMN_CSS_PX): number {
+  if (!Number.isFinite(cssX) || colPx <= 0 || columns <= 0) return 0;
+  return Math.max(0, Math.min(columns - 1, Math.floor(cssX / colPx)));
+}
+
+/** Cut columns covering the CSS-pixel range [fromCss, toCss] down to `height`. */
+export function mowRangeCss(
+  columns: number[],
+  fromCss: number,
+  toCss: number,
+  height = MOW_FLOOR,
+  colPx = COLUMN_CSS_PX,
+): number[] {
+  const a = columnIndexFromCss(Math.min(fromCss, toCss), columns.length, colPx);
+  const b = columnIndexFromCss(Math.max(fromCss, toCss), columns.length, colPx);
+  const cut = clamp01(height);
+  const out = columns.slice();
+  for (let i = a; i <= b; i++) out[i] = Math.min(out[i], cut);
+  return out;
+}
+
+/** Yank a patch centred at `centerCss` with `radiusCss` in CSS pixels. */
+export function pullPatchCss(
+  columns: number[],
+  centerCss: number,
+  radiusCss: number,
+  colPx = COLUMN_CSS_PX,
+): number[] {
+  return mowRangeCss(columns, centerCss - radiusCss, centerCss + radiusCss, PULL_FLOOR, colPx);
+}
+
+/** Merge two views of the same meadow after independent cuts: each column keeps the lower height. */
+export function mergeCutColumns(a: number[], b: number[]): number[] {
+  const n = Math.max(a.length, b.length);
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const av = i < a.length ? a[i] : 0;
+    const bv = i < b.length ? b[i] : 0;
+    out[i] = Math.min(av, bv);
+  }
+  return out;
+}
+
+/** Grow the field by scrolled distance. `deltaPx` is accumulated |scroll| in CSS pixels;
+ * `screenH` is the viewport height used to express that as screen-heights. */
+export function growColumnsByScroll(
+  columns: number[],
+  deltaPx: number,
+  screenH: number,
+  screensToFull = SCROLL_SCREENS_TO_FULL,
+): number[] {
+  if (!(deltaPx > 0) || !(screenH > 0) || !(screensToFull > 0)) return columns;
+  const delta = deltaPx / screenH / screensToFull;
+  return columns.map((h) => clamp01(h + delta));
 }

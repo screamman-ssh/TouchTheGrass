@@ -1,6 +1,7 @@
 import { normalize, type TtgState } from '@ttg/core';
 
-const KEYS = ['settings', 'grassState', 'garden', 'statsDaily', 'meta'] as const;
+export const STORAGE_KEYS = ['settings', 'grassState', 'garden', 'statsDaily', 'meta'] as const;
+const KEYS = STORAGE_KEYS;
 
 export async function loadState(): Promise<TtgState> {
   const raw = (await browser.storage.local.get([...KEYS])) as Partial<TtgState>;

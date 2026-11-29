@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    GROWTH_MODES,
     MAX_SEEDS,
     MINUTE,
     coverage,
@@ -8,6 +9,7 @@
     minutesToFullCover,
     totalSeeds,
     type Action,
+    type GrowthMode,
     type Tool,
     type Translate,
     type TtgState,
@@ -51,6 +53,20 @@
   ];
   const enabled = $derived(state.settings.extensionEnabled);
   const setEnabled = (on: boolean) => dispatch({ type: 'updateSettings', patch: { extensionEnabled: on } });
+  const modeKeys: Record<GrowthMode, 'pop.modeScreen' | 'pop.modeScroll' | 'pop.modePaused'> = {
+    screentime: 'pop.modeScreen',
+    scrolling: 'pop.modeScroll',
+    paused: 'pop.modePaused',
+  };
+  const eta = $derived(
+    state.settings.growthMode === 'scrolling'
+      ? t('pop.growScroll')
+      : state.settings.growthMode === 'paused'
+        ? t('pop.growPaused')
+        : fullIn > 0
+          ? t('pop.fullIn', { n: fullIn })
+          : t('pop.fullNow'),
+  );
 </script>
 
 <div class="popup" class:is-disabled={!enabled} lang={state.settings.locale}>
@@ -118,7 +134,7 @@
     >
       <Grass
         columns={state.grassState.columns}
-        seed={21}
+        seed={state.grassState.seed ?? 21}
         fade={0.35}
         flowerEvery={14}
         bees={1}
@@ -129,7 +145,21 @@
     </div>
     <div class="meter" style="height:14px;margin-top:10px"><i style="width:{pct}%"></i></div>
     <div class="xs muted" style="font-weight:700;margin:0 3px">
-      {fullIn > 0 ? t('pop.fullIn', { n: fullIn }) : t('pop.fullNow')}
+      {eta}
+    </div>
+
+    <div class="sec"><span>{t('pop.growthMode')}</span></div>
+    <div class="seg" role="group" aria-label={t('pop.growthMode')}>
+      {#each GROWTH_MODES as mode}
+        <button
+          type="button"
+          class:on={state.settings.growthMode === mode}
+          aria-pressed={state.settings.growthMode === mode}
+          onclick={() => dispatch({ type: 'updateSettings', patch: { growthMode: mode } })}
+        >
+          {t(modeKeys[mode])}
+        </button>
+      {/each}
     </div>
 
     <div class="tiles">
@@ -150,7 +180,7 @@
         )}{:else}{t('pop.next', { n: nextRem })}{/if}
     </div>
 
-    <div class="sec"><span>{t('pop.tool')}</span><span class="kbd">Esc</span></div>
+    <div class="sec"><span>{t('pop.tool')}</span></div>
     <div class="seg" role="group" aria-label={t('pop.tool')}>
       {#each tools as tool}
         <button
