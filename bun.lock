@@ -22,7 +22,7 @@
     },
     "apps/extension": {
       "name": "extension",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@ttg/core": "workspace:*",
         "@ttg/grass-engine": "workspace:*",
@@ -38,7 +38,7 @@
     },
     "apps/web": {
       "name": "web",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@astrojs/svelte": "^9.1.6",
         "@ttg/core": "workspace:*",
@@ -53,18 +53,18 @@
     },
     "packages/core": {
       "name": "@ttg/core",
-      "version": "0.1.0",
+      "version": "0.2.0",
     },
     "packages/grass-engine": {
       "name": "@ttg/grass-engine",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@ttg/core": "workspace:*",
       },
     },
     "packages/ui": {
       "name": "@ttg/ui",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@ttg/core": "workspace:*",
         "@ttg/grass-engine": "workspace:*",

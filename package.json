@@ -1,7 +1,7 @@
 {
   "name": "touchthegrass",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Grass that grows while you doomscroll, so you know when to go touch the real thing. Mow it, pull it, plant flowers.",
   "license": "MIT",
   "type": "module",
