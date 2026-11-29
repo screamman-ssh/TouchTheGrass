@@ -5,8 +5,10 @@ import {
   MINUTE,
   MOW_FLOOR,
   PULL_FLOOR,
-  SCROLL_SCREENS_TO_FULL,
+  SCROLL_METERS_TO_FULL,
 } from './constants';
+import { CSS_PX_PER_METER } from './scroll-distance';
+import { DEFAULT_SCROLL_GROWTH_SPEED, type ScrollGrowthSpeed } from './types';
 
 export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -146,15 +148,25 @@ export function mergeCutColumns(a: number[], b: number[]): number[] {
   return out;
 }
 
-/** Grow the field by scrolled distance. `deltaPx` is accumulated |scroll| in CSS pixels;
- * `screenH` is the viewport height used to express that as screen-heights. */
+/** Metres of scrolling to grow from bare dirt to full cover for a speed preset. */
+export function metersToFullFor(speed?: ScrollGrowthSpeed | string): number {
+  if (speed === 'slow' || speed === 'fast' || speed === 'normal') return SCROLL_METERS_TO_FULL[speed];
+  return SCROLL_METERS_TO_FULL[DEFAULT_SCROLL_GROWTH_SPEED];
+}
+
+/** CSS pixels of scrolling that grow the grass from 0 to full at this speed. */
+export function scrollPxToFull(speed?: ScrollGrowthSpeed | string): number {
+  return metersToFullFor(speed) * CSS_PX_PER_METER;
+}
+
+/** Grow the field by scrolled distance. `deltaPx` is accumulated |scroll| in CSS pixels.
+ * Growth is based on physical distance (96 CSS px = 1 inch), not viewport height. */
 export function growColumnsByScroll(
   columns: number[],
   deltaPx: number,
-  screenH: number,
-  screensToFull = SCROLL_SCREENS_TO_FULL,
+  metersToFull: number = SCROLL_METERS_TO_FULL.normal,
 ): number[] {
-  if (!(deltaPx > 0) || !(screenH > 0) || !(screensToFull > 0)) return columns;
-  const delta = deltaPx / screenH / screensToFull;
+  if (!(deltaPx > 0) || !(metersToFull > 0)) return columns;
+  const delta = deltaPx / (metersToFull * CSS_PX_PER_METER);
   return columns.map((h) => clamp01(h + delta));
 }

@@ -2,9 +2,12 @@
   import {
     GROWTH_MODES,
     normalizeHost,
+    SCROLL_GROWTH_SPEEDS,
     SEED_PICKS,
     WIND_SPEEDS,
+    metersToFullFor,
     type Action,
+    type ScrollGrowthSpeed,
     type Settings,
     type Translate,
     type TtgState,
@@ -33,6 +36,11 @@
     [20, 'set.fast'],
   ];
   const reminderSteps = [10, 15, 20, 30, 45, 60];
+  const speedKeys: Record<ScrollGrowthSpeed, 'set.speedSlow' | 'set.speedNormal' | 'set.speedFast'> = {
+    slow: 'set.speedSlow',
+    normal: 'set.speedNormal',
+    fast: 'set.speedFast',
+  };
   const windKeys: Record<WindSpeed, 'set.windOff' | 'set.windCalm' | 'set.windGentle' | 'set.windBreezy'> = {
     off: 'set.windOff',
     calm: 'set.windCalm',
@@ -144,33 +152,56 @@
         </div>
       </div>
       <p class="hint">{t('set.growthModeHint')}</p>
-      <div class="setrow">
-        <label class="l" for="ttg-growth">{t('set.ttf')}</label>
-        <span class="v">{s.growthMinutesToFull} {t('min')}</span>
-      </div>
-      <input
-        id="ttg-growth"
-        class="range"
-        type="range"
-        min="15"
-        max="120"
-        step="5"
-        value={s.growthMinutesToFull}
-        style="--fill:{fill(s.growthMinutesToFull, 15, 120)}"
-        oninput={(e) => set({ growthMinutesToFull: +(e.currentTarget as HTMLInputElement).value })}
-      />
-      <div class="slider-scale"><span>15</span><span>40</span><span>120 {t('min')}</span></div>
-      <div class="seg" role="group" aria-label={t('set.ttf')} style="margin-top:8px">
-        {#each presets as [m, key]}
-          <button
-            type="button"
-            class:on={s.growthMinutesToFull === m}
-            aria-pressed={s.growthMinutesToFull === m}
-            onclick={() => set({ growthMinutesToFull: m })}>{t(key)}</button
-          >
-        {/each}
-      </div>
-      <p class="hint">{t('set.growHint', { n: kneeMin })}</p>
+      {#if s.growthMode === 'scrolling'}
+        <div class="setrow">
+          <span class="l">{t('set.growthSpeed')}</span>
+          <div class="seg" role="group" aria-label={t('set.growthSpeed')}>
+            {#each SCROLL_GROWTH_SPEEDS as speed}
+              <button
+                type="button"
+                class:on={s.scrollGrowthSpeed === speed}
+                aria-pressed={s.scrollGrowthSpeed === speed}
+                onclick={() => set({ scrollGrowthSpeed: speed })}
+                >{t(speedKeys[speed])}{#if speed === 'normal'}<i class="rec">{t('pop.recommended')}</i
+                  >{/if}</button
+              >
+            {/each}
+          </div>
+        </div>
+        <p class="hint">
+          {t('set.growthSpeedHint')}
+          {t('pop.growthSpeedHint', { n: metersToFullFor(s.scrollGrowthSpeed) })}
+        </p>
+      {/if}
+      {#if s.growthMode === 'screentime'}
+        <div class="setrow">
+          <label class="l" for="ttg-growth">{t('set.ttf')}</label>
+          <span class="v">{s.growthMinutesToFull} {t('min')}</span>
+        </div>
+        <input
+          id="ttg-growth"
+          class="range"
+          type="range"
+          min="15"
+          max="120"
+          step="5"
+          value={s.growthMinutesToFull}
+          style="--fill:{fill(s.growthMinutesToFull, 15, 120)}"
+          oninput={(e) => set({ growthMinutesToFull: +(e.currentTarget as HTMLInputElement).value })}
+        />
+        <div class="slider-scale"><span>15</span><span>40</span><span>120 {t('min')}</span></div>
+        <div class="seg" role="group" aria-label={t('set.ttf')} style="margin-top:8px">
+          {#each presets as [m, key]}
+            <button
+              type="button"
+              class:on={s.growthMinutesToFull === m}
+              aria-pressed={s.growthMinutesToFull === m}
+              onclick={() => set({ growthMinutesToFull: m })}>{t(key)}</button
+            >
+          {/each}
+        </div>
+        <p class="hint">{t('set.growHint', { n: kneeMin })}</p>
+      {/if}
       <div class="setrow" style="margin-top:12px">
         <span class="l">{t('set.wind')}</span>
         <div class="seg" role="group" aria-label={t('set.wind')}>

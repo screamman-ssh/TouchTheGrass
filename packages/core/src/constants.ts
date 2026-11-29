@@ -10,10 +10,10 @@ export const GRASS_COLUMNS = 384;
 /** CSS pixels covered by one stored grass column, measured from the left edge. */
 export const COLUMN_CSS_PX = 10;
 
-/** Viewport-heights of scrolling that grow the grass from 0 to full in `scrolling` mode.
- * Picked so a heavy scroller (~2 screens per minute) reaches full cover in about the
- * same 40 minutes as the default screen-time setting. */
-export const SCROLL_SCREENS_TO_FULL = 80;
+/** Metres of scrolling that grow the grass from 0 to full at each scroll-growth speed.
+ * Normal (the default) is 400 m, in the middle of a 300–500 m range. The previous
+ * rate was 80 viewport-heights — about 17–23 m depending on window height. */
+export const SCROLL_METERS_TO_FULL = { slow: 800, normal: 400, fast: 200 } as const;
 
 /** Default dwell (ms) of the random-pick seed reward card before it auto-dismisses. */
 export const REWARD_AUTO_DISMISS_MS = 4000;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOUR, MINUTE } from './constants';
 import { dayKey } from './dates';
-import { coverage } from './growth';
+import { coverage, scrollPxToFull } from './growth';
 import { streak } from './stats';
 import {
   defaultSettings,
@@ -190,8 +190,28 @@ describe('growth modes', () => {
     scroll = reduce(scroll, { type: 'updateSettings', patch: { growthMode: 'scrolling' } }, T0);
     scroll = openFor(10, scroll);
     expect(coverage(scroll.grassState.columns)).toBe(0);
-    scroll = reduce(scroll, { type: 'scroll', dy: 8 * 900, screenH: 900 }, T0);
-    expect(coverage(scroll.grassState.columns)).toBeCloseTo(0.1);
+    const half = scrollPxToFull('normal') / 2;
+    scroll = reduce(scroll, { type: 'scroll', dy: half, screenH: 900 }, T0);
+    expect(coverage(scroll.grassState.columns)).toBeCloseTo(0.5);
+  });
+
+  it('applies the scroll growth-speed preset and migrates a missing value to Normal', () => {
+    expect(defaultSettings().scrollGrowthSpeed).toBe('normal');
+    expect(sanitizeSettings({ ...defaultSettings(), scrollGrowthSpeed: 'fast' }).scrollGrowthSpeed).toBe(
+      'fast',
+    );
+    expect(
+      sanitizeSettings({ ...defaultSettings(), scrollGrowthSpeed: 'zip' as never }).scrollGrowthSpeed,
+    ).toBe('normal');
+    expect(normalize({ settings: {} } as never, T0).settings.scrollGrowthSpeed).toBe('normal');
+
+    let fast = reduce(defaultState(T0), { type: 'updateSettings', patch: { scrollGrowthSpeed: 'fast' } }, T0);
+    fast = reduce(fast, { type: 'scroll', dy: scrollPxToFull('fast'), screenH: 800 }, T0);
+    expect(coverage(fast.grassState.columns)).toBeCloseTo(1);
+
+    let slow = reduce(defaultState(T0), { type: 'updateSettings', patch: { scrollGrowthSpeed: 'slow' } }, T0);
+    slow = reduce(slow, { type: 'scroll', dy: scrollPxToFull('fast'), screenH: 800 }, T0);
+    expect(coverage(slow.grassState.columns)).toBeCloseTo(0.25);
   });
 
   it('records scroll distance in screen-time mode without growing grass', () => {

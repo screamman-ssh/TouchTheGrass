@@ -12,6 +12,11 @@ export const GROWTH_MODES = ['scrolling', 'screentime', 'paused'] as const;
 export type GrowthMode = (typeof GROWTH_MODES)[number];
 export const DEFAULT_GROWTH_MODE: GrowthMode = 'scrolling';
 
+/** How quickly grass grows in scrolling mode (metres of scrolling to full cover). */
+export const SCROLL_GROWTH_SPEEDS = ['slow', 'normal', 'fast'] as const;
+export type ScrollGrowthSpeed = (typeof SCROLL_GROWTH_SPEEDS)[number];
+export const DEFAULT_SCROLL_GROWTH_SPEED: ScrollGrowthSpeed = 'normal';
+
 /** How a seed earned from a break is assigned a flower kind. */
 export const SEED_PICKS = ['random', 'choose'] as const;
 export type SeedPick = (typeof SEED_PICKS)[number];
@@ -38,6 +43,8 @@ export interface Settings {
   toolboxY: number;
   /** Show today's scroll-distance readout on the on-page toolbox. Popup always shows today + total. */
   showScrollDistance: boolean;
+  /** Scroll-mode growth speed. Missing values migrate to Normal. */
+  scrollGrowthSpeed: ScrollGrowthSpeed;
 }
 
 export interface GrassState {

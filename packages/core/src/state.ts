@@ -25,6 +25,7 @@ import {
   emptyColumns,
   growColumns,
   growColumnsByScroll,
+  metersToFullFor,
   mowRangeCss,
   openTimeFromGap,
   pullPatchCss,
@@ -34,12 +35,15 @@ import { sanitizeToolboxPos } from './toolbox';
 import { bumpDay, emptyDay, prune } from './stats';
 import {
   DEFAULT_GROWTH_MODE,
+  DEFAULT_SCROLL_GROWTH_SPEED,
   DEFAULT_SEED_PICK,
   DEFAULT_WIND,
   GROWTH_MODES,
+  SCROLL_GROWTH_SPEEDS,
   SEED_PICKS,
   WIND_SPEEDS,
   type GrowthMode,
+  type ScrollGrowthSpeed,
   type Locale,
   type SeedPick,
   type Settings,
@@ -67,6 +71,7 @@ export function defaultSettings(lang?: string): Settings {
     toolboxX: 0,
     toolboxY: 0,
     showScrollDistance: true,
+    scrollGrowthSpeed: DEFAULT_SCROLL_GROWTH_SPEED,
   };
 }
 
@@ -275,7 +280,11 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
         ...next,
         grassState: {
           ...next.grassState,
-          columns: growColumnsByScroll(next.grassState.columns, dy, a.screenH),
+          columns: growColumnsByScroll(
+            next.grassState.columns,
+            dy,
+            metersToFullFor(s.settings.scrollGrowthSpeed),
+          ),
           updatedAt: now,
         },
       };
@@ -399,6 +408,9 @@ export function sanitizeSettings(x: Settings): Settings {
     toolboxX: toolbox.x,
     toolboxY: toolbox.y,
     showScrollDistance: x.showScrollDistance !== false,
+    scrollGrowthSpeed: (SCROLL_GROWTH_SPEEDS as readonly string[]).includes(x.scrollGrowthSpeed)
+      ? (x.scrollGrowthSpeed as ScrollGrowthSpeed)
+      : DEFAULT_SCROLL_GROWTH_SPEED,
   };
 }
 
