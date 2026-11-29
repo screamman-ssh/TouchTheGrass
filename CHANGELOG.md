@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The in-page toolbox is clearer (solid pixel frame, opaque background, larger tool tiles and a stronger active highlight) and can be dragged along the grass by a grip handle. Its position is stored as a viewport-width fraction, clamped to the ground band, and can be reset from Settings or by double-clicking the grip.
+- The in-page toolbox stays fully opaque (no fade) and can be dragged along the grass. Its position is stored as a viewport-width fraction, clamped to the ground band, and can be reset from Settings or by double-clicking the crate.
 
 - A clearly visible on/off switch for the grass overlay in the popup and settings. The change applies to open tabs immediately, without a reload. The toolbar badge shows `OFF` when the overlay is disabled.
 - Scissors now cut each swath of grass to the height of the stroke: a high pass leaves taller grass, a low pass cuts it short, and blades already shorter than the cut are left alone. They regrow from that height.

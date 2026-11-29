@@ -132,7 +132,7 @@ const en = {
   'set.showHint': 'Turn this off to hide the grass on all sites at once. Browser time is still counted.',
   'set.toolbox': 'Toolbox',
   'set.toolboxHint':
-    'Drag the handle on the in-page toolbox to move it along the grass. Reset returns it to the bottom-left.',
+    'Drag the in-page toolbox to move it along the grass. Double-click it, or use Reset, to return it to the bottom-left.',
   'set.toolboxReset': 'Reset tool box position',
   'set.disable': 'Disable TouchTheGrass',
   'set.disableHint':
@@ -270,7 +270,7 @@ const th: Record<MsgKey, string> = {
   'set.show': 'หญ้าบนหน้าเว็บ',
   'set.showHint': 'ปิดเพื่อซ่อนหญ้าบนทุกเว็บไซต์ในทันที ยังคงนับเวลาท่องเว็บอยู่',
   'set.toolbox': 'กล่องเครื่องมือ',
-  'set.toolboxHint': 'ลากที่ด้ามจับบนกล่องเครื่องมือในหน้าเว็บเพื่อย้ายไปตามแถบหญ้า รีเซ็ตจะกลับไปที่มุมล่างซ้าย',
+  'set.toolboxHint': 'ลากกล่องเครื่องมือบนหน้าเว็บเพื่อย้ายไปตามแถบหญ้า ดับเบิลคลิกหรือกดรีเซ็ตจะกลับไปที่มุมล่างซ้าย',
   'set.toolboxReset': 'รีเซ็ตตำแหน่งกล่องเครื่องมือ',
   'set.disable': 'ปิด TouchTheGrass',
   'set.disableHint':

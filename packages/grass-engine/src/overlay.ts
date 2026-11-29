@@ -100,10 +100,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   <canvas class="grass"></canvas>
   <div class="ttg-layer">
     <div class="toolbox-dock">
-      <div class="toolbox-shell">
-        <button type="button" class="toolbox-grip"><span class="toolbox-grip-dots" aria-hidden="true"></span></button>
-        <button type="button" class="toolbox" aria-expanded="false"></button>
-      </div>
+      <button type="button" class="toolbox" aria-expanded="false"></button>
       <div class="toolbox-pop pxb raised" role="dialog" hidden></div>
     </div>
     <div class="hud" role="status" aria-live="polite" hidden></div>
@@ -118,8 +115,6 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   const layer = $<HTMLDivElement>('.ttg-layer');
   const canvas = $<HTMLCanvasElement>('canvas.grass');
   const dock = $<HTMLDivElement>('.toolbox-dock');
-  const shell = $<HTMLDivElement>('.toolbox-shell');
-  const grip = $<HTMLButtonElement>('.toolbox-grip');
   const boxBtn = $<HTMLButtonElement>('.toolbox');
   const pop = $<HTMLDivElement>('.toolbox-pop');
   const hud = $<HTMLDivElement>('.hud');
@@ -204,9 +199,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     boxBtn.setAttribute('aria-expanded', String(popOpen));
     boxBtn.setAttribute('aria-label', popOpen ? t('box.close') : t('box.open'));
     boxBtn.title = t('box.title');
-    boxBtn.innerHTML = `${sprHTML('toolbox', popOpen ? 2 : 0, 6)}<span class="toolbox-pip">${sprHTML('pip', pipIndex(), 2)}</span>`;
-    grip.setAttribute('aria-label', t('box.grip'));
-    grip.title = t('box.grip');
+    boxBtn.innerHTML = `${sprHTML('toolbox', popOpen ? 2 : 0, 5)}<span class="toolbox-pip">${sprHTML('pip', pipIndex(), 2)}</span>`;
   }
   function renderPop() {
     pop.hidden = !popOpen;
@@ -223,13 +216,13 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     const tiles = tools
       .map(([id, s]) => {
         const on = id === tool && !(id === 'off' && seed);
-        return `<button type="button" class="tp-tile${on ? ' on' : ''}" aria-pressed="${on}" data-tool="${id}">${sprHTML(s, 0, 4)}<span>${esc(t(`tool.${id}`))}</span></button>`;
+        return `<button type="button" class="tp-tile${on ? ' on' : ''}" aria-pressed="${on}" data-tool="${id}">${sprHTML(s, 0, 3)}<span>${esc(t(`tool.${id}`))}</span></button>`;
       })
       .join('');
     const seeds = FLOWER_KINDS.map((k) => {
       const n = state.garden.seeds[k] ?? 0;
       const on = seed === k;
-      return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${n ? '' : 'disabled'} aria-pressed="${on}" data-seed="${k}">${sprHTML('seed', 0, 5, k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
+      return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${n ? '' : 'disabled'} aria-pressed="${on}" data-seed="${k}">${sprHTML('seed', 0, 4, k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
     }).join('');
     pop.innerHTML = `<div class="tp-head"><span>${sprHTML('toolbox', 2, 3)}</span><b class="display" style="font-size:20px">${esc(t('box.title'))}</b><button type="button" class="icon-btn tp-x" aria-label="${esc(t('box.close'))}">✕</button></div>
 <div class="tp-sec"><div class="tp-label">${esc(t('box.tools'))}</div><div class="tp-tools">${tiles}</div></div>
@@ -455,8 +448,8 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     return { w: innerWidth, h: innerHeight };
   }
   function boxSize() {
-    const r = shell.getBoundingClientRect();
-    return { w: Math.max(8, r.width), h: Math.max(8, r.height) };
+    // offset* ignores the hover/open scale so the clamp does not jump.
+    return { w: Math.max(8, boxBtn.offsetWidth), h: Math.max(8, boxBtn.offsetHeight) };
   }
   function applyDock(pos = { x: state.settings.toolboxX, y: state.settings.toolboxY }) {
     const vp = viewport();
@@ -477,19 +470,18 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     persistDock({ x: 0, y: 0 });
     applyDock({ x: 0, y: 0 });
   }
-  function onGripDown(e: PointerEvent) {
+  const DRAG_THRESHOLD = 5;
+  function onBoxDown(e: PointerEvent) {
     if (e.button != null && e.button !== 0) return;
-    e.preventDefault();
     e.stopPropagation();
     const r = dock.getBoundingClientRect();
     grab.dx = e.clientX - r.left;
     grab.dyBottom = r.bottom - e.clientY;
     boxDragging = true;
     boxMoved = false;
-    dock.classList.add('is-dragging');
-    grip.setPointerCapture?.(e.pointerId);
+    boxBtn.setPointerCapture?.(e.pointerId);
   }
-  function onGripMove(e: PointerEvent) {
+  function onBoxMove(e: PointerEvent) {
     if (!boxDragging) return;
     const left = e.clientX - grab.dx;
     const bottom = innerHeight - e.clientY - grab.dyBottom;
@@ -499,24 +491,32 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
       viewport(),
       boxSize(),
     );
-    if (Math.hypot(left - cur.left, bottom - cur.bottom) > 3) boxMoved = true;
+    if (Math.hypot(left - cur.left, bottom - cur.bottom) <= DRAG_THRESHOLD && !boxMoved) return;
+    if (!boxMoved) {
+      boxMoved = true;
+      dock.classList.add('is-dragging');
+      e.preventDefault();
+    }
     applyDock(pos);
     // Keep settings in sync locally so a mid-drag update() does not snap back.
     state = { ...state, settings: { ...state.settings, toolboxX: pos.x, toolboxY: pos.y } };
   }
-  function onGripUp(e: PointerEvent) {
+  function onBoxUp(e: PointerEvent) {
     if (!boxDragging) return;
     boxDragging = false;
     dock.classList.remove('is-dragging');
     try {
-      grip.releasePointerCapture?.(e.pointerId);
+      boxBtn.releasePointerCapture?.(e.pointerId);
     } catch {
       /* already released */
     }
     if (boxMoved) persistDock({ x: state.settings.toolboxX, y: state.settings.toolboxY });
-    boxMoved = false;
+    // Leave boxMoved set until after the click so a drag does not toggle the pop.
+    setTimeout(() => {
+      boxMoved = false;
+    }, 0);
   }
-  function onGripDblClick(e: MouseEvent) {
+  function onBoxDblClick(e: MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
     resetDock();
@@ -533,15 +533,15 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     if (open)
       (pop.querySelector('.tp-tile.on, .tp-tile') as HTMLElement | null)?.focus({ preventScroll: true });
   }
-  boxBtn.addEventListener('click', () => {
-    if (boxMoved) return;
+  boxBtn.addEventListener('click', (e) => {
+    if (boxMoved || e.detail > 1) return;
     setPop(!popOpen);
   });
-  grip.addEventListener('pointerdown', onGripDown);
-  grip.addEventListener('pointermove', onGripMove);
-  grip.addEventListener('pointerup', onGripUp);
-  grip.addEventListener('pointercancel', onGripUp);
-  grip.addEventListener('dblclick', onGripDblClick);
+  boxBtn.addEventListener('pointerdown', onBoxDown);
+  boxBtn.addEventListener('pointermove', onBoxMove);
+  boxBtn.addEventListener('pointerup', onBoxUp);
+  boxBtn.addEventListener('pointercancel', onBoxUp);
+  boxBtn.addEventListener('dblclick', onBoxDblClick);
   addEventListener('resize', onResize);
   pop.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest('button');
