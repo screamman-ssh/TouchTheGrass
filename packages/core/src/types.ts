@@ -12,10 +12,16 @@ export interface Settings {
   reminderMinutes: number;
   reminderEnabled: boolean;
   overlayEnabled: boolean;
+  /** Master switch for the whole extension. When false, no overlay, tracking, reminders or seed earning. */
+  extensionEnabled: boolean;
   excludedHosts: string[];
   locale: Locale;
   /** Sway speed of the grass. Off keeps the meadow still. */
   wind: WindSpeed;
+  /** Toolbox left position as a 0..1 fraction of the travel range (survives resize). */
+  toolboxX: number;
+  /** Toolbox height within the ground band, 0..1 (0 = bottom). */
+  toolboxY: number;
 }
 
 export interface GrassState {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { HOUR, MINUTE } from './constants';
 import { dayKey } from './dates';
+import { coverage } from './growth';
 import { streak } from './stats';
 import {
   defaultSettings,
@@ -92,5 +94,81 @@ describe('breaks and stats', () => {
     const next = reduce(defaultState(T0), { type: 'updateSettings', patch: { wind: 'off' } }, T0);
     expect(next.settings.wind).toBe('off');
     expect(normalize({ settings: { wind: 'nope' } } as never, T0).settings.wind).toBe('gentle');
+  });
+});
+
+describe('extensionEnabled', () => {
+  it('defaults to on, and missing stored values stay on', () => {
+    expect(defaultSettings().extensionEnabled).toBe(true);
+    expect(defaultState(T0).settings.extensionEnabled).toBe(true);
+    expect(sanitizeSettings({ ...defaultSettings(), extensionEnabled: false }).extensionEnabled).toBe(false);
+    expect(normalize({ settings: {} } as never, T0).settings.extensionEnabled).toBe(true);
+  });
+
+  it('does not grow grass, count browser time, or fire reminders while disabled', () => {
+    let s = defaultState(T0);
+    s = reduce(s, { type: 'updateSettings', patch: { extensionEnabled: false } }, T0);
+    const before = coverage(s.grassState.columns);
+    s = openFor(60, s);
+    expect(coverage(s.grassState.columns)).toBe(before);
+    expect(s.statsDaily[dayKey(T0)]).toBeUndefined();
+    expect(s.meta.reminderDue).toBe(false);
+    expect(s.meta.reminderOpenMs).toBe(0);
+  });
+
+  it('does not count a disabled gap as open or away time after re-enable', () => {
+    let s = openFor(10);
+    const cols = s.grassState.columns.slice();
+    const mins = s.statsDaily[dayKey(T0)]!.browserMinutes;
+    const tOff = s.meta.lastTickAt;
+    s = reduce(tick(s, tOff), { type: 'updateSettings', patch: { extensionEnabled: false } }, tOff);
+    const tOn = tOff + 3 * HOUR;
+    s = tick(s, tOn);
+    expect(s.grassState.columns).toEqual(cols);
+    expect(s.statsDaily[dayKey(T0)]!.browserMinutes).toBeCloseTo(mins);
+    // Re-enable through the same tick-then-reduce path the background uses.
+    s = reduce(tick(s, tOn), { type: 'updateSettings', patch: { extensionEnabled: true } }, tOn);
+    expect(s.settings.extensionEnabled).toBe(true);
+    expect(s.meta.lastTickAt).toBe(tOn);
+    s = tick(s, tOn + MINUTE);
+    expect(s.statsDaily[dayKey(T0)]!.browserMinutes).toBeCloseTo(mins + 1);
+    expect(coverage(s.grassState.columns)).toBeGreaterThan(coverage(cols));
+  });
+
+  it('does not advance flowers during a disabled away gap', () => {
+    let s = defaultState(T0);
+    s = {
+      ...s,
+      garden: {
+        ...s.garden,
+        seeds: { ...s.garden.seeds, poppy: 1 },
+      },
+    };
+    s = reduce(s, { type: 'plant', plotId: 0, kind: 'poppy' }, T0);
+    expect(s.garden.plots[0]!.stage).toBe('seed');
+    expect(s.garden.plots[0]!.awayMs).toBe(0);
+    const tOff = T0;
+    s = reduce(tick(s, tOff), { type: 'updateSettings', patch: { extensionEnabled: false } }, tOff);
+    s = tick(s, tOff + 16 * HOUR, true);
+    expect(s.garden.plots[0]!.stage).toBe('seed');
+    expect(s.garden.plots[0]!.awayMs).toBe(0);
+    const tOn = tOff + 16 * HOUR;
+    s = reduce(tick(s, tOn), { type: 'updateSettings', patch: { extensionEnabled: true } }, tOn);
+    expect(s.settings.extensionEnabled).toBe(true);
+    expect(s.meta.lastTickAt).toBe(tOn);
+    expect(s.garden.plots[0]!.stage).toBe('seed');
+    expect(s.garden.plots[0]!.awayMs).toBe(0);
+  });
+
+  it('blocks care actions and seed rewards while disabled', () => {
+    let s = defaultState(T0);
+    s = reduce(s, { type: 'break' }, T0);
+    expect(s.meta.pendingRewards).toBe(1);
+    s = reduce(s, { type: 'updateSettings', patch: { extensionEnabled: false } }, T0);
+    expect(reduce(s, { type: 'break' }, T0).meta.pendingRewards).toBe(1);
+    expect(reduce(s, { type: 'claimReward', kind: 'poppy' }, T0).garden.seeds.poppy).toBe(0);
+    expect(reduce(s, { type: 'mow', from: 0, to: 1, height: 0 }, T0).grassState.columns).toEqual(
+      s.grassState.columns,
+    );
   });
 });

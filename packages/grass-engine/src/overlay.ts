@@ -19,6 +19,9 @@ import {
   totalSeeds,
   translator,
   MINUTE,
+  toolboxLayout,
+  toolboxPopAlignRight,
+  toolboxPosFromCss,
   type Action,
   type FlowerKind,
   type Tool,
@@ -96,8 +99,13 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
 <div class="ttg-root" lang="${state.settings.locale}">
   <canvas class="grass"></canvas>
   <div class="ttg-layer">
-    <button type="button" class="toolbox" aria-expanded="false"></button>
-    <div class="toolbox-pop pxb raised" role="dialog" hidden></div>
+    <div class="toolbox-dock">
+      <div class="toolbox-shell">
+        <button type="button" class="toolbox-grip"><span class="toolbox-grip-dots" aria-hidden="true"></span></button>
+        <button type="button" class="toolbox" aria-expanded="false"></button>
+      </div>
+      <div class="toolbox-pop pxb raised" role="dialog" hidden></div>
+    </div>
     <div class="hud" role="status" aria-live="polite" hidden></div>
     <section class="nudge" role="status" aria-live="polite" hidden></section>
     <div class="tool-cursor" hidden></div>
@@ -109,6 +117,9 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   const rootEl = $<HTMLDivElement>('.ttg-root');
   const layer = $<HTMLDivElement>('.ttg-layer');
   const canvas = $<HTMLCanvasElement>('canvas.grass');
+  const dock = $<HTMLDivElement>('.toolbox-dock');
+  const shell = $<HTMLDivElement>('.toolbox-shell');
+  const grip = $<HTMLButtonElement>('.toolbox-grip');
   const boxBtn = $<HTMLButtonElement>('.toolbox');
   const pop = $<HTMLDivElement>('.toolbox-pop');
   const hud = $<HTMLDivElement>('.hud');
@@ -193,7 +204,9 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     boxBtn.setAttribute('aria-expanded', String(popOpen));
     boxBtn.setAttribute('aria-label', popOpen ? t('box.close') : t('box.open'));
     boxBtn.title = t('box.title');
-    boxBtn.innerHTML = `${sprHTML('toolbox', popOpen ? 2 : 0, 5)}<span class="toolbox-pip">${sprHTML('pip', pipIndex(), 2)}</span>`;
+    boxBtn.innerHTML = `${sprHTML('toolbox', popOpen ? 2 : 0, 6)}<span class="toolbox-pip">${sprHTML('pip', pipIndex(), 2)}</span>`;
+    grip.setAttribute('aria-label', t('box.grip'));
+    grip.title = t('box.grip');
   }
   function renderPop() {
     pop.hidden = !popOpen;
@@ -210,13 +223,13 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     const tiles = tools
       .map(([id, s]) => {
         const on = id === tool && !(id === 'off' && seed);
-        return `<button type="button" class="tp-tile${on ? ' on' : ''}" aria-pressed="${on}" data-tool="${id}">${sprHTML(s, 0, 3)}<span>${esc(t(`tool.${id}`))}</span></button>`;
+        return `<button type="button" class="tp-tile${on ? ' on' : ''}" aria-pressed="${on}" data-tool="${id}">${sprHTML(s, 0, 4)}<span>${esc(t(`tool.${id}`))}</span></button>`;
       })
       .join('');
     const seeds = FLOWER_KINDS.map((k) => {
       const n = state.garden.seeds[k] ?? 0;
       const on = seed === k;
-      return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${n ? '' : 'disabled'} aria-pressed="${on}" data-seed="${k}">${sprHTML('seed', 0, 4, k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
+      return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${n ? '' : 'disabled'} aria-pressed="${on}" data-seed="${k}">${sprHTML('seed', 0, 5, k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
     }).join('');
     pop.innerHTML = `<div class="tp-head"><span>${sprHTML('toolbox', 2, 3)}</span><b class="display" style="font-size:20px">${esc(t('box.title'))}</b><button type="button" class="icon-btn tp-x" aria-label="${esc(t('box.close'))}">✕</button></div>
 <div class="tp-sec"><div class="tp-label">${esc(t('box.tools'))}</div><div class="tp-tools">${tiles}</div></div>
@@ -310,6 +323,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     renderPop();
     renderHud();
     renderNudge();
+    applyDock();
   }
 
   // ---- tool gestures ----
@@ -358,6 +372,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     setTimeout(() => d.remove(), 800);
   }
   function onCanvasDown(e: PointerEvent) {
+    if (boxDragging) return;
     if (mode === 'browse') return;
     e.preventDefault();
     const x = e.clientX;
@@ -414,7 +429,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     lastPtr.x = e.clientX;
     lastPtr.y = e.clientY;
     if (mode !== 'browse') cursor.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
-    if (dragging && mode === 'scissors' && e.buttons & 1) {
+    if (dragging && !boxDragging && mode === 'scissors' && e.buttons & 1) {
       engine.mowAt(e.clientX, e.clientY, prevX ?? e.clientX);
       prevX = e.clientX;
       if (++snipTick % 3 === 0) {
@@ -432,6 +447,84 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     if (mode === 'can') playFrames('can', [2, 1, 0], 80);
   }
 
+  // ---- toolbox dock position ----
+  let boxDragging = false;
+  let boxMoved = false;
+  const grab = { dx: 0, dyBottom: 0 };
+  function viewport() {
+    return { w: innerWidth, h: innerHeight };
+  }
+  function boxSize() {
+    const r = shell.getBoundingClientRect();
+    return { w: Math.max(8, r.width), h: Math.max(8, r.height) };
+  }
+  function applyDock(pos = { x: state.settings.toolboxX, y: state.settings.toolboxY }) {
+    const vp = viewport();
+    const layout = toolboxLayout(pos, vp, boxSize());
+    dock.style.left = `${Math.round(layout.left)}px`;
+    dock.style.bottom = `${Math.round(layout.bottom)}px`;
+    const popW = pop.hidden ? 372 : Math.max(pop.offsetWidth, 200);
+    dock.classList.toggle('is-right', toolboxPopAlignRight(layout.left, popW, vp));
+  }
+  function persistDock(pos: { x: number; y: number }) {
+    state = {
+      ...state,
+      settings: { ...state.settings, toolboxX: pos.x, toolboxY: pos.y },
+    };
+    opts.onAction({ type: 'updateSettings', patch: { toolboxX: pos.x, toolboxY: pos.y } });
+  }
+  function resetDock() {
+    persistDock({ x: 0, y: 0 });
+    applyDock({ x: 0, y: 0 });
+  }
+  function onGripDown(e: PointerEvent) {
+    if (e.button != null && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const r = dock.getBoundingClientRect();
+    grab.dx = e.clientX - r.left;
+    grab.dyBottom = r.bottom - e.clientY;
+    boxDragging = true;
+    boxMoved = false;
+    dock.classList.add('is-dragging');
+    grip.setPointerCapture?.(e.pointerId);
+  }
+  function onGripMove(e: PointerEvent) {
+    if (!boxDragging) return;
+    const left = e.clientX - grab.dx;
+    const bottom = innerHeight - e.clientY - grab.dyBottom;
+    const pos = toolboxPosFromCss(left, bottom, viewport(), boxSize());
+    const cur = toolboxLayout(
+      { x: state.settings.toolboxX, y: state.settings.toolboxY },
+      viewport(),
+      boxSize(),
+    );
+    if (Math.hypot(left - cur.left, bottom - cur.bottom) > 3) boxMoved = true;
+    applyDock(pos);
+    // Keep settings in sync locally so a mid-drag update() does not snap back.
+    state = { ...state, settings: { ...state.settings, toolboxX: pos.x, toolboxY: pos.y } };
+  }
+  function onGripUp(e: PointerEvent) {
+    if (!boxDragging) return;
+    boxDragging = false;
+    dock.classList.remove('is-dragging');
+    try {
+      grip.releasePointerCapture?.(e.pointerId);
+    } catch {
+      /* already released */
+    }
+    if (boxMoved) persistDock({ x: state.settings.toolboxX, y: state.settings.toolboxY });
+    boxMoved = false;
+  }
+  function onGripDblClick(e: MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    resetDock();
+  }
+  function onResize() {
+    if (!boxDragging) applyDock();
+  }
+
   // ---- UI events ----
   function setPop(open: boolean) {
     popOpen = open;
@@ -440,7 +533,16 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     if (open)
       (pop.querySelector('.tp-tile.on, .tp-tile') as HTMLElement | null)?.focus({ preventScroll: true });
   }
-  boxBtn.addEventListener('click', () => setPop(!popOpen));
+  boxBtn.addEventListener('click', () => {
+    if (boxMoved) return;
+    setPop(!popOpen);
+  });
+  grip.addEventListener('pointerdown', onGripDown);
+  grip.addEventListener('pointermove', onGripMove);
+  grip.addEventListener('pointerup', onGripUp);
+  grip.addEventListener('pointercancel', onGripUp);
+  grip.addEventListener('dblclick', onGripDblClick);
+  addEventListener('resize', onResize);
   pop.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest('button');
     if (!el) return;
@@ -531,6 +633,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
       engine.setWind(next.settings.wind);
       engine.setPlots(overlayPlots(next));
       renderAll();
+      if (!boxDragging) applyDock();
     },
     openToolbox() {
       setPop(true);
@@ -544,6 +647,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
       removeEventListener('pointermove', onWinMove);
       removeEventListener('pointerup', onWinUp);
       removeEventListener('keydown', onKey, true);
+      removeEventListener('resize', onResize);
       host.remove();
     },
   };

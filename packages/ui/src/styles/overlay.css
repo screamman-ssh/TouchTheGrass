@@ -126,65 +126,109 @@
   height: 12px;
   margin: 10px 3px 2px;
 }
-.toolbox {
+.toolbox-dock {
   position: absolute;
-  left: 14px;
+  left: 10px;
   bottom: 10px;
   z-index: 26;
-  background: none;
-  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.toolbox-dock.is-right {
+  align-items: flex-end;
+}
+.toolbox-shell {
+  display: flex;
+  align-items: stretch;
+  background: var(--paper);
+  margin: 3px;
+  box-shadow:
+    0 -3px 0 0 var(--ink),
+    0 3px 0 0 var(--ink),
+    -3px 0 0 0 var(--ink),
+    3px 0 0 0 var(--ink),
+    inset 0 -4px 0 0 rgba(29, 42, 28, 0.1),
+    6px 6px 0 0 rgba(10, 40, 20, 0.35);
+}
+.toolbox-grip {
+  width: 24px;
+  flex: none;
+  margin: 0;
   padding: 0;
+  border: 0;
+  cursor: grab;
+  touch-action: none;
+  background: #e8d4a4;
+  box-shadow: inset -3px 0 0 0 var(--ink);
+  display: grid;
+  place-items: center;
+}
+.toolbox-grip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.toolbox-dock.is-dragging .toolbox-grip,
+.toolbox-grip:active {
+  cursor: grabbing;
+  background: #dcc48c;
+}
+.toolbox-grip-dots {
+  width: 10px;
+  height: 22px;
+  background-image: radial-gradient(circle, var(--ink) 1.6px, transparent 1.7px);
+  background-size: 5px 7px;
+  background-position: 0 1px;
+  opacity: 0.9;
+}
+.toolbox {
+  position: relative;
+  z-index: 1;
+  background: var(--paper);
+  border: 0;
+  padding: 8px 8px 6px;
   margin: 0;
   cursor: pointer;
   line-height: 0;
-  opacity: 0.62;
-  transform: scale(1);
-  transform-origin: bottom center;
-  transition:
-    opacity 0.16s ease,
-    transform 0.16s ease;
-  filter: drop-shadow(1px 1px 0 rgba(10, 40, 20, 0.28));
+  opacity: 1;
+  transform: none;
 }
 .toolbox:hover,
 .toolbox:focus-visible,
 .toolbox.is-open,
 .toolbox.is-care {
-  opacity: 1;
-  transform: scale(1.3);
-}
-@media (prefers-reduced-motion: reduce) {
-  .toolbox {
-    transition: none;
-  }
-  .toolbox:hover,
-  .toolbox:focus-visible,
-  .toolbox.is-open,
-  .toolbox.is-care {
-    transform: scale(1);
-  }
+  background: #f3ecd0;
 }
 .toolbox:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .toolbox-pip {
   position: absolute;
-  right: -3px;
-  top: -3px;
+  right: 2px;
+  top: 2px;
   line-height: 0;
-}
-.toolbox.is-care {
-  /* pip already tells the state */
 }
 .toolbox-pop {
   position: absolute;
-  left: 14px;
-  bottom: 56px;
+  left: 0;
+  bottom: calc(100% + 10px);
   z-index: 30;
-  width: 372px;
-  padding: 12px 14px 12px;
+  width: 392px;
+  padding: 14px 16px 14px;
   background: var(--paper);
   margin: 0;
+  box-shadow:
+    0 -3px 0 0 var(--ink),
+    0 3px 0 0 var(--ink),
+    -3px 0 0 0 var(--ink),
+    3px 0 0 0 var(--ink),
+    inset 0 -4px 0 0 rgba(29, 42, 28, 0.1),
+    8px 8px 0 0 rgba(10, 40, 20, 0.32);
+}
+.toolbox-dock.is-right .toolbox-pop {
+  left: auto;
+  right: 0;
 }
 .toolbox-pop .tp-head {
   display: flex;
@@ -224,18 +268,20 @@
 .tp-tools {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 8px;
 }
 .tp-tile {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 8px 4px 6px;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 6px 10px;
+  min-height: 76px;
   border: 0;
   background: var(--white);
   cursor: pointer;
-  font: 800 11px/1.2 var(--font-body);
+  font: 800 12px/1.2 var(--font-body);
   color: var(--ink);
   margin: 3px;
   box-shadow:
@@ -250,6 +296,7 @@
 .tp-tile.on {
   background: var(--sun);
   box-shadow:
+    0 0 0 3px var(--moss-800),
     0 -3px 0 0 var(--ink),
     0 3px 0 0 var(--ink),
     -3px 0 0 0 var(--ink),
@@ -259,14 +306,15 @@
 .tp-seeds {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 8px;
 }
 .tp-seed {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 6px 2px 6px;
+  gap: 4px;
+  padding: 8px 4px 8px;
+  min-height: 84px;
   border: 0;
   background: var(--white);
   cursor: pointer;
@@ -295,6 +343,7 @@
 .tp-seed.on {
   background: var(--sun);
   box-shadow:
+    0 0 0 3px var(--moss-800),
     0 -3px 0 0 var(--ink),
     0 3px 0 0 var(--ink),
     -3px 0 0 0 var(--ink),
@@ -361,15 +410,10 @@
 .ttg-layer > .fx-patch {
   pointer-events: none;
 }
-.toolbox {
+.toolbox-dock {
   position: fixed;
-  left: 14px;
-  bottom: 6px;
 }
 .toolbox-pop {
-  position: fixed;
-  left: 14px;
-  bottom: 60px;
   max-height: calc(100vh - 80px);
   overflow: auto;
 }
@@ -457,5 +501,13 @@
   .fx-patch {
     animation: none;
     opacity: 0;
+  }
+  .toolbox-dock,
+  .toolbox-shell,
+  .toolbox,
+  .toolbox-pop,
+  .tp-tile,
+  .tp-seed {
+    transition: none;
   }
 }

@@ -64,8 +64,25 @@ function png(size) {
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
+function greyHex(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  const y = Math.round((0.3 * r + 0.59 * g + 0.11 * b) * 0.82);
+  const h = y.toString(16).padStart(2, '0');
+  return `#${h}${h}${h}`;
+}
+
 for (const size of [16, 32, 48, 96, 128]) {
   writeFileSync(new URL(`../apps/extension/public/icon/${size}.png`, import.meta.url), png(size));
 }
 writeFileSync(new URL('../apps/web/public/favicon.png', import.meta.url), png(32));
+
+const colorPal = { ...pal };
+for (const k of Object.keys(pal)) pal[k] = greyHex(colorPal[k]);
+for (const size of [16, 32, 48, 96, 128]) {
+  writeFileSync(new URL(`../apps/extension/public/icon/${size}-disabled.png`, import.meta.url), png(size));
+}
+Object.assign(pal, colorPal);
 console.log('icons written');

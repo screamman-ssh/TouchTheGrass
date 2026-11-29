@@ -49,12 +49,25 @@
     { id: 'hand', spr: 'hand', key: 'tool.hand' },
     { id: 'can', spr: 'can', key: 'tool.canShort' },
   ];
+  const enabled = $derived(state.settings.extensionEnabled);
+  const setEnabled = (on: boolean) => dispatch({ type: 'updateSettings', patch: { extensionEnabled: on } });
 </script>
 
-<div class="popup" lang={state.settings.locale}>
+<div class="popup" class:is-disabled={!enabled} lang={state.settings.locale}>
   <div class="top">
     <Spr name="tuft" ui scale={2} />
     <span class="brand">TouchTheGrass</span>
+    <button
+      type="button"
+      class="icon-btn power"
+      class:is-off={!enabled}
+      aria-label={enabled ? t('pop.disable') : t('pop.enable')}
+      title={enabled ? t('pop.disable') : t('pop.enable')}
+      aria-pressed={enabled}
+      onclick={() => setEnabled(!enabled)}
+    >
+      <span class="pwr" aria-hidden="true"></span>
+    </button>
     <button
       type="button"
       class="icon-btn"
@@ -66,92 +79,110 @@
     </button>
   </div>
 
-  <div class="master" class:off={!state.settings.overlayEnabled}>
-    <span class="l"
-      >{t('pop.overlay')}<small
-        >{state.settings.overlayEnabled ? t('pop.overlayOn') : t('pop.overlayOff')}</small
-      ></span
-    >
-    <Toggle
-      on={state.settings.overlayEnabled}
-      label={t('pop.overlay')}
-      onText={t('on')}
-      offText={t('off')}
-      onchange={(on) => dispatch({ type: 'updateSettings', patch: { overlayEnabled: on } })}
-    />
-  </div>
-
-  <div
-    class="glass"
-    class:off={!state.settings.overlayEnabled}
-    role="img"
-    aria-label="{t('pop.grass')} {pct}% · {t(`cov.${coverageWord(cov)}`)}"
-  >
-    <Grass
-      columns={state.grassState.columns}
-      seed={21}
-      fade={0.35}
-      flowerEvery={14}
-      bees={1}
-      wind={state.settings.wind}
-    />
-    <div class="big">{pct}%</div>
-    <div class="lvl">{t(`cov.${coverageWord(cov)}`)}</div>
-  </div>
-  <div class="meter" style="height:14px;margin-top:10px"><i style="width:{pct}%"></i></div>
-  <div class="xs muted" style="font-weight:700;margin:0 3px">
-    {fullIn > 0 ? t('pop.fullIn', { n: fullIn }) : t('pop.fullNow')}
-  </div>
-
-  <div class="tiles">
-    <div class="tile pxb">
-      <span class="k"><Spr name="clock" ui scale={1} />{t('pop.today')}</span>
-      <span class="v">{fmtMinutes(today)}</span>
+  {#if !enabled}
+    <div class="disabled-card">
+      <h2>{t('pop.disabledTitle')}</h2>
+      <p>{t('pop.disabledBody')}</p>
+      <div class="row-t" style="padding:0;margin-top:10px">
+        <span class="l">{t('pop.enable')}</span>
+        <Toggle
+          on={false}
+          label={t('pop.enable')}
+          onText={t('on')}
+          offText={t('off')}
+          onchange={(on) => setEnabled(on)}
+        />
+      </div>
     </div>
-    <div class="tile pxb">
-      <span class="k"><Spr name="seed" ui scale={2} />{t('pop.seeds')}</span>
-      <span class="v">{seeds} <small>{t('pop.of', { n: MAX_SEEDS })}</small></span>
-    </div>
-  </div>
-
-  <div class="remline" class:due={state.meta.reminderDue}>
-    <span class="sq"></span>
-    {#if !state.settings.reminderEnabled}{t('pop.remOff')}{:else if state.meta.reminderDue}{t(
-        'pop.remDue',
-      )}{:else}{t('pop.next', { n: nextRem })}{/if}
-  </div>
-
-  <div class="sec"><span>{t('pop.tool')}</span><span class="kbd">Esc</span></div>
-  <div class="seg" role="group" aria-label={t('pop.tool')}>
-    {#each tools as tool}
-      <button
-        type="button"
-        class:on={state.meta.tool === tool.id}
-        aria-pressed={state.meta.tool === tool.id}
-        onclick={() => dispatch({ type: 'setTool', tool: tool.id })}
+  {:else}
+    <div class="master" class:off={!state.settings.overlayEnabled}>
+      <span class="l"
+        >{t('pop.overlay')}<small
+          >{state.settings.overlayEnabled ? t('pop.overlayOn') : t('pop.overlayOff')}</small
+        ></span
       >
-        <Spr name={tool.spr} scale={1} />{t(tool.key)}
-      </button>
-    {/each}
-  </div>
-
-  <div class="row-t" style="margin-top:6px">
-    <span class="l">{t('pop.site')}<small>{host ?? t('pop.siteNone')}</small></span>
-    {#if host}
       <Toggle
-        on={!siteExcluded}
-        label={t('pop.site')}
+        on={state.settings.overlayEnabled}
+        label={t('pop.overlay')}
         onText={t('on')}
         offText={t('off')}
-        onchange={(on) => dispatch({ type: 'setExcluded', host, excluded: !on })}
+        onchange={(on) => dispatch({ type: 'updateSettings', patch: { overlayEnabled: on } })}
       />
-    {/if}
-  </div>
-  <div class="cta">
-    <button type="button" class="btn" onclick={() => onOpen('stats')}>
-      <Spr name="chart" ui scale={2} />{t('pop.stats')}
-    </button>
-  </div>
+    </div>
+
+    <div
+      class="glass"
+      class:off={!state.settings.overlayEnabled}
+      role="img"
+      aria-label="{t('pop.grass')} {pct}% · {t(`cov.${coverageWord(cov)}`)}"
+    >
+      <Grass
+        columns={state.grassState.columns}
+        seed={21}
+        fade={0.35}
+        flowerEvery={14}
+        bees={1}
+        wind={state.settings.wind}
+      />
+      <div class="big">{pct}%</div>
+      <div class="lvl">{t(`cov.${coverageWord(cov)}`)}</div>
+    </div>
+    <div class="meter" style="height:14px;margin-top:10px"><i style="width:{pct}%"></i></div>
+    <div class="xs muted" style="font-weight:700;margin:0 3px">
+      {fullIn > 0 ? t('pop.fullIn', { n: fullIn }) : t('pop.fullNow')}
+    </div>
+
+    <div class="tiles">
+      <div class="tile pxb">
+        <span class="k"><Spr name="clock" ui scale={1} />{t('pop.today')}</span>
+        <span class="v">{fmtMinutes(today)}</span>
+      </div>
+      <div class="tile pxb">
+        <span class="k"><Spr name="seed" ui scale={2} />{t('pop.seeds')}</span>
+        <span class="v">{seeds} <small>{t('pop.of', { n: MAX_SEEDS })}</small></span>
+      </div>
+    </div>
+
+    <div class="remline" class:due={state.meta.reminderDue}>
+      <span class="sq"></span>
+      {#if !state.settings.reminderEnabled}{t('pop.remOff')}{:else if state.meta.reminderDue}{t(
+          'pop.remDue',
+        )}{:else}{t('pop.next', { n: nextRem })}{/if}
+    </div>
+
+    <div class="sec"><span>{t('pop.tool')}</span><span class="kbd">Esc</span></div>
+    <div class="seg" role="group" aria-label={t('pop.tool')}>
+      {#each tools as tool}
+        <button
+          type="button"
+          class:on={state.meta.tool === tool.id}
+          aria-pressed={state.meta.tool === tool.id}
+          onclick={() => dispatch({ type: 'setTool', tool: tool.id })}
+        >
+          <Spr name={tool.spr} scale={1} />{t(tool.key)}
+        </button>
+      {/each}
+    </div>
+
+    <div class="row-t" style="margin-top:6px">
+      <span class="l">{t('pop.site')}<small>{host ?? t('pop.siteNone')}</small></span>
+      {#if host}
+        <Toggle
+          on={!siteExcluded}
+          label={t('pop.site')}
+          onText={t('on')}
+          offText={t('off')}
+          onchange={(on) => dispatch({ type: 'setExcluded', host, excluded: !on })}
+        />
+      {/if}
+    </div>
+    <div class="cta">
+      <button type="button" class="btn" onclick={() => onOpen('stats')}>
+        <Spr name="chart" ui scale={2} />{t('pop.stats')}
+      </button>
+    </div>
+  {/if}
+
   <div class="foot">
     <Spr name="shield" ui scale={1} />{t('privacy')}
     <a href={websiteHref} target="_blank" rel="noopener">{t('pop.website')}</a>

@@ -69,6 +69,20 @@
 <div class="cols">
   <div class="col">
     <section class="card pxb">
+      <h2>{t('set.disable')}</h2>
+      <div class="setrow">
+        <span class="l">{t('set.disableHint')}</span>
+        <Toggle
+          on={s.extensionEnabled}
+          label={t('set.disable')}
+          onText={t('on')}
+          offText={t('off')}
+          onchange={(on) => set({ extensionEnabled: on })}
+        />
+      </div>
+    </section>
+
+    <section class="card pxb">
       <h2><Spr name="tuft" ui scale={2} />{t('set.show')}</h2>
       <div class="setrow">
         <span class="l">{t('set.showHint')}</span>
@@ -79,6 +93,19 @@
           offText={t('off')}
           onchange={(on) => set({ overlayEnabled: on })}
         />
+      </div>
+    </section>
+
+    <section class="card pxb">
+      <h2>{t('set.toolbox')}</h2>
+      <p class="hint" style="margin-top:0">{t('set.toolboxHint')}</p>
+      <div class="setrow">
+        <button
+          type="button"
+          class="btn sm secondary"
+          disabled={s.toolboxX === 0 && s.toolboxY === 0}
+          onclick={() => set({ toolboxX: 0, toolboxY: 0 })}>{t('set.toolboxReset')}</button
+        >
       </div>
     </section>
 
