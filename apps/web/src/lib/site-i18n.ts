@@ -1,11 +1,11 @@
 import { MESSAGES, type Locale } from '@ttg/core';
 
-/** Landing-page copy. App strings (nav, garden, stats, settings) come from @ttg/core MESSAGES. */
+/** Landing-page copy. App strings (nav, stats, settings) come from @ttg/core MESSAGES. */
 const en = {
   'hero.h1a': 'Take a break.',
   'hero.h1b': 'Touch the grass.',
   'hero.lead':
-    'A tiny pixel meadow grows over your browser the longer you stay. Mow it, pull it, water your garden — and give your eyes a moment away from the screen.',
+    'A tiny pixel meadow grows over your browser the longer you stay. Mow it, pull it, plant flowers — and give your eyes a moment away from the screen.',
   'hero.chrome': 'Chrome &amp; Edge (.zip)',
   'hero.firefox': 'Firefox (.zip)',
   'hero.ver': 'sideload from GitHub Releases · Edge and Firefox stores coming · works offline',
@@ -31,8 +31,8 @@ const en = {
   'store.firefox': 'Get it on Firefox Add-ons',
   't1.h': 'Nothing leaves your device',
   't1.p': 'No account, no analytics, no tracking.',
-  't2.h': 'Free &amp; open source',
-  't2.p': 'MIT licence — read it, fork it, trust it.',
+  't2.h': 'Free, no account',
+  't2.p': 'Nothing is uploaded. Your data stays in the browser.',
   't3.h': 'Never locks your browser',
   't3.p': 'The grass is a nudge. You can always click through.',
   'how.h': 'How it works',
@@ -49,7 +49,7 @@ const th: Record<Key, string> = {
   'hero.h1a': 'พักสักหน่อย',
   'hero.h1b': 'ไปสัมผัสหญ้ากัน',
   'hero.lead':
-    'ทุ่งหญ้าพิกเซลเล็ก ๆ จะค่อย ๆ งอกบนเบราว์เซอร์ยิ่งคุณอยู่นาน ตัดหญ้า ถอนหญ้า รดน้ำสวน — แล้วให้สายตาได้พักจากหน้าจอสักครู่',
+    'ทุ่งหญ้าพิกเซลเล็ก ๆ จะค่อย ๆ งอกบนเบราว์เซอร์ยิ่งคุณอยู่นาน ตัดหญ้า ถอนหญ้า ปลูกดอกไม้ — แล้วให้สายตาได้พักจากหน้าจอสักครู่',
   'hero.chrome': 'Chrome และ Edge (.zip)',
   'hero.firefox': 'Firefox (.zip)',
   'hero.ver': 'ติดตั้งจาก GitHub Releases · สโตร์ Edge และ Firefox กำลังจะมา · ใช้งานออฟไลน์ได้',
@@ -74,8 +74,8 @@ const th: Record<Key, string> = {
   'store.firefox': 'ติดตั้งจาก Firefox Add-ons',
   't1.h': 'ไม่มีข้อมูลออกจากอุปกรณ์ของคุณ',
   't1.p': 'ไม่มีบัญชี ไม่มีการวิเคราะห์ ไม่มีการติดตาม',
-  't2.h': 'ฟรีและโอเพนซอร์ส',
-  't2.p': 'สัญญาอนุญาต MIT — อ่านได้ แก้ได้ ไว้ใจได้',
+  't2.h': 'ฟรี ไม่มีบัญชี',
+  't2.p': 'ไม่มีข้อมูลถูกอัปโหลด ทุกอย่างอยู่ในเบราว์เซอร์ของคุณ',
   't3.h': 'ไม่ล็อกเบราว์เซอร์',
   't3.p': 'หญ้าเป็นแค่การเตือนเบา ๆ คุณคลิกทะลุได้เสมอ',
   'how.h': 'ใช้งานอย่างไร',

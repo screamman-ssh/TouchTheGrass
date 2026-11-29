@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A clearly visible on/off switch for the grass overlay in the popup and settings. The change applies to open tabs immediately, without a reload. The toolbar badge shows `OFF` when the overlay is disabled.
+- Scissors now cut each swath of grass to the height of the stroke: a high pass leaves taller grass, a low pass cuts it short, and blades already shorter than the cut are left alone. They regrow from that height.
+
+### Changed
+
+- Removed the dedicated Garden page, nav links and "Open garden" entry points. Flower seeding on the overlay (seeds, plots, watering can) is unchanged.
+- Stopped promoting the project as open source or MIT-licensed on the website, popup and store listing copy. The `LICENSE` file and `package.json` license field remain.
+
 ## [0.1.0] - 2026-11-28
 
 First public release of TouchTheGrass: a Manifest V3 extension (Chrome, Edge, Firefox) and a static website that reads your garden, stats and settings from the extension on the same device. There is no account and nothing leaves the browser.

@@ -7,18 +7,17 @@ import tuft from '../lib/tuft';
 
 interface Props {
   title: string;
-  active: 'home' | 'garden' | 'stats' | 'settings' | 'privacy';
+  active: 'home' | 'stats' | 'settings' | 'privacy';
   description?: string;
 }
 const {
   title,
   active,
-  description = 'A pixel meadow grows over your browser the longer you stay. Free, open source, no account.',
+  description = 'A pixel meadow grows over your browser the longer you stay. Free, no account.',
 } = Astro.props;
 const base = import.meta.env.BASE_URL;
 const nav = [
   ['home', base],
-  ['garden', `${base}garden/`],
   ['stats', `${base}stats/`],
   ['settings', `${base}settings/`],
 ] as const;
@@ -74,7 +73,7 @@ const nav = [
     </header>
     <slot />
     <footer class="site-foot">
-      <span>© 2026 TouchTheGrass · MIT</span>
+      <span>© 2026 TouchTheGrass</span>
       <a href="https://github.com/screamman-ssh/TouchTheGrass">GitHub</a>
       <a href={`${base}privacy/`} data-i18n="foot.priv">{s('foot.priv')}</a>
     </footer>

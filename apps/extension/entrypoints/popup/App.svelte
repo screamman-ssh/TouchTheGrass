@@ -30,7 +30,7 @@
   async function dispatch(a: Action) {
     snap = await send(a);
   }
-  function onOpen(page: 'garden' | 'stats' | 'settings') {
+  function onOpen(page: 'stats' | 'settings') {
     void browser.tabs.create({ url: browser.runtime.getURL(`/options.html#${page}`) });
     window.close();
   }

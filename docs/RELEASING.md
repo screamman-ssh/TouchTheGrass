@@ -76,7 +76,7 @@ Privacy policy URL for every listing:
 | Asset | Size / notes |
 | --- | --- |
 | Icon | **128×128** PNG already in `apps/extension/public/icon/128.png` (also 16, 32, 48, 96) |
-| Screenshots | **1280×800** PNG, up to several. The overlay, toolbox, garden and settings captures used in development are this size. |
+| Screenshots | **1280×800** PNG, up to several. The overlay, toolbox and settings captures used in development are this size. |
 | Promo tile | **440×280** PNG (small promotional tile; required or recommended on both stores) |
 | Privacy policy | The URL above |
 | Short and long description | English first; Thai can be added as a locale where the store supports it |
@@ -112,7 +112,7 @@ Optional future work, not part of the current release workflow:
 Use this wording (or a close paraphrase) in each store’s “why do you need this permission?” fields.
 
 **storage**  
-Saves the garden, grass height, settings and local screen-time stats on this device only (`chrome.storage.local`). Nothing is synced to a server.
+Saves flower plots, grass height, settings and local screen-time stats on this device only (`chrome.storage.local`). Nothing is synced to a server.
 
 **alarms**  
 Fires about every 30 seconds so the grass can grow while the browser is open, even if no TouchTheGrass page is in the foreground. Gaps longer than three minutes are treated as the browser being closed, and growth pauses.

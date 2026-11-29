@@ -47,6 +47,34 @@
   font: 700 19px var(--font-display);
   flex: 1;
 }
+.popup .master {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: #e3f0c8;
+  box-shadow:
+    0 -3px 0 0 var(--ink),
+    0 3px 0 0 var(--ink),
+    -3px 0 0 0 var(--ink),
+    3px 0 0 0 var(--ink);
+  font-weight: 800;
+  font-size: 15px;
+}
+.popup .master.off {
+  background: #efe8dc;
+}
+.popup .master span.l {
+  flex: 1;
+  min-width: 0;
+}
+.popup .master small {
+  display: block;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-size: 12px;
+}
 .glass {
   position: relative;
   height: 92px;
@@ -58,6 +86,10 @@
     0 3px 0 0 var(--ink),
     -3px 0 0 0 var(--ink),
     3px 0 0 0 var(--ink);
+}
+.glass.off {
+  filter: grayscale(0.55);
+  opacity: 0.62;
 }
 .glass canvas {
   position: absolute;

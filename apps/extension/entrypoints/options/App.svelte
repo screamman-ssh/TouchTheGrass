@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { OFFICIAL_URL, translator, type Action, type TtgState } from '@ttg/core';
-  import { GardenView, SettingsView, Spr, StatsView } from '@ttg/ui';
+  import { SettingsView, Spr, StatsView } from '@ttg/ui';
   import { dispatch as send, getState, onStateChange } from '@/lib/messaging';
   import { stateFromChanges } from '@/lib/store';
 
-  type Page = 'garden' | 'stats' | 'settings';
+  type Page = 'stats' | 'settings';
   const pageFromHash = (): Page => {
     const h = location.hash.slice(1);
-    return h === 'stats' || h === 'settings' ? h : 'garden';
+    return h === 'settings' ? h : 'stats';
   };
   let page = $state<Page>(pageFromHash());
   let snap = $state<TtgState | null>(null);
@@ -42,7 +42,7 @@
       ><Spr name="tuft" ui scale={2} />TouchTheGrass</a
     >
     <nav>
-      {#each ['garden', 'stats', 'settings'] as const as p}
+      {#each ['stats', 'settings'] as const as p}
         <a href="#{p}" aria-current={page === p ? 'page' : undefined}>{t(`nav.${p}`)}</a>
       {/each}
     </nav>
@@ -65,9 +65,7 @@
   </header>
   <main>
     {#if snap}
-      {#if page === 'garden'}
-        <GardenView state={snap} {t} {dispatch} />
-      {:else if page === 'stats'}
+      {#if page === 'stats'}
         <StatsView state={snap} {t} />
       {:else}
         <SettingsView state={snap} {t} {dispatch} />

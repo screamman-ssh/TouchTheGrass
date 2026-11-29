@@ -2,7 +2,7 @@
   "name": "touchthegrass",
   "private": true,
   "version": "0.1.0",
-  "description": "A pixel meadow grows over your browser the longer you stay. Mow it, pull it, water your garden \u2014 and take a break.",
+  "description": "A pixel meadow grows over your browser the longer you stay. Mow it, pull it, plant flowers \u2014 and take a break.",
   "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@10.34.6",

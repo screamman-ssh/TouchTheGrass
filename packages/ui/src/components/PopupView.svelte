@@ -24,7 +24,7 @@
     /** Hostname of the active tab, or null when the overlay cannot run there. */
     host: string | null;
     siteExcluded: boolean;
-    onOpen: (page: 'garden' | 'stats' | 'settings') => void;
+    onOpen: (page: 'stats' | 'settings') => void;
     websiteHref: string;
   }
   let { state, t, dispatch, host, siteExcluded, onOpen, websiteHref }: Props = $props();
@@ -66,7 +66,27 @@
     </button>
   </div>
 
-  <div class="glass" role="img" aria-label="{t('pop.grass')} {pct}% · {t(`cov.${coverageWord(cov)}`)}">
+  <div class="master" class:off={!state.settings.overlayEnabled}>
+    <span class="l"
+      >{t('pop.overlay')}<small
+        >{state.settings.overlayEnabled ? t('pop.overlayOn') : t('pop.overlayOff')}</small
+      ></span
+    >
+    <Toggle
+      on={state.settings.overlayEnabled}
+      label={t('pop.overlay')}
+      onText={t('on')}
+      offText={t('off')}
+      onchange={(on) => dispatch({ type: 'updateSettings', patch: { overlayEnabled: on } })}
+    />
+  </div>
+
+  <div
+    class="glass"
+    class:off={!state.settings.overlayEnabled}
+    role="img"
+    aria-label="{t('pop.grass')} {pct}% · {t(`cov.${coverageWord(cov)}`)}"
+  >
     <Grass
       columns={state.grassState.columns}
       seed={21}
@@ -127,22 +147,8 @@
       />
     {/if}
   </div>
-  <div class="row-t">
-    <span class="l">{t('pop.pause')}<small>{t('pop.pauseSub')}</small></span>
-    <Toggle
-      on={!state.settings.overlayEnabled}
-      label={t('pop.pause')}
-      onText={t('on')}
-      offText={t('off')}
-      onchange={(on) => dispatch({ type: 'updateSettings', patch: { overlayEnabled: !on } })}
-    />
-  </div>
-
   <div class="cta">
-    <button type="button" class="btn" onclick={() => onOpen('garden')}>
-      <Spr name="plant-bloom" ui scale={1} kind="poppy" />{t('pop.garden')}
-    </button>
-    <button type="button" class="btn secondary" onclick={() => onOpen('stats')}>
+    <button type="button" class="btn" onclick={() => onOpen('stats')}>
       <Spr name="chart" ui scale={2} />{t('pop.stats')}
     </button>
   </div>
