@@ -5,8 +5,11 @@ import {
   applyNeglect,
   awardSeed,
   emptyGarden,
+  pickSeedKind,
   plant,
+  plotCssX,
   plotStatus,
+  seedPickWeights,
   totalSeeds,
   water,
 } from './garden';
@@ -27,6 +30,7 @@ describe('seeds', () => {
 
   it('a qualifying break gives a pending reward that is claimed as a chosen kind', () => {
     let s = defaultState(T);
+    s = reduce(s, { type: 'updateSettings', patch: { seedPick: 'choose' } }, T);
     s = reduce(s, { type: 'break' }, T);
     expect(s.meta.pendingRewards).toBe(1);
     s = reduce(s, { type: 'claimReward', kind: 'lavender' }, T);
@@ -68,5 +72,36 @@ describe('flowers', () => {
     const replant = plant(awardSeed(lost, 'poppy').garden, 0, 'poppy', T, '2026-12-01');
     expect(replant.plots[0].species).toBe('poppy');
     expect(replant.plots[0].gone).toBe(false);
+  });
+});
+
+describe('reward seed pick', () => {
+  it('prefers kinds the pouch has fewest of, and is deterministic for a roll', () => {
+    const counts = {
+      poppy: 5,
+      daisy: 0,
+      cornflower: 2,
+      cosmos: 2,
+      marigold: 2,
+      lavender: 2,
+      clover: 2,
+    };
+    const weights = seedPickWeights(counts);
+    expect(weights[1]).toBeGreaterThan(weights[0]); // daisy > poppy
+    expect(pickSeedKind(counts, 0)).toBe('poppy'); // first kind, but poppy has low weight...
+    // roll 0 starts at the first kind; even with low weight it can still be hit only if roll is tiny
+    // A mid roll should land on daisy (the heaviest). Probe by scanning.
+    const hits = new Map();
+    for (let i = 0; i < 1000; i++) {
+      const k = pickSeedKind(counts, (i + 0.5) / 1000);
+      hits.set(k, (hits.get(k) ?? 0) + 1);
+    }
+    expect(hits.get('daisy')).toBeGreaterThan(hits.get('poppy'));
+    expect(pickSeedKind(counts, 0.3)).toBe(pickSeedKind(counts, 0.3));
+  });
+
+  it('places plots at fixed CSS x from the left so every tab agrees', () => {
+    expect(plotCssX(0)).toBe(80 + 48);
+    expect(plotCssX(1) - plotCssX(0)).toBe(96);
   });
 });

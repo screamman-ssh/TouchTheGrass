@@ -14,20 +14,28 @@ import {
   dayKey,
   isQualifyingBreak,
   kindKey,
+  plotCssX,
   plotStatus,
-  plotX,
+  pickSeedKind,
+  plant,
   totalSeeds,
   translator,
   MINUTE,
+  REWARD_AUTO_DISMISS_MS,
+  toolboxClampDrag,
+  toolboxFallStep,
   toolboxLayout,
   toolboxPopAlignRight,
+  TOOLBOX_PAD,
   toolboxPosFromCss,
+  toolboxSpans,
   type Action,
   type FlowerKind,
   type Tool,
   type TtgState,
 } from '@ttg/core';
 import { createGrass, type EngineMode, type GrassEngine, type OverlayPlot } from './engine';
+import { PIXEL } from './physics';
 import { TOOL_META, spriteDataURL, toolSprite } from './sprites';
 
 export interface OverlayOptions {
@@ -79,7 +87,7 @@ export function overlayPlots(s: TtgState, now = Date.now()): OverlayPlot[] {
   const today = dayKey(now);
   return s.garden.plots.map((p, i) => ({
     id: p.id,
-    x: plotX(i, s.garden.plots.length),
+    x: plotCssX(i, s.garden.plots.length) / PIXEL,
     kind: p.species,
     stage: p.stage,
     status: plotStatus(p, today),
@@ -124,9 +132,26 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   const reducedMq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   let reduced = opts.reducedMotion ?? !!reducedMq?.matches;
 
+  let mowCuts: { from: number; to: number; height?: number }[] = [];
+  let mowTimer = 0;
+  function flushMows() {
+    if (mowTimer) {
+      clearTimeout(mowTimer);
+      mowTimer = 0;
+    }
+    if (!mowCuts.length) return;
+    const cuts = mowCuts;
+    mowCuts = [];
+    opts.onAction({ type: 'mowBatch', cuts });
+  }
+  function queueMow(from: number, to: number, height: number) {
+    mowCuts.push({ from, to, height });
+    if (!mowTimer) mowTimer = window.setTimeout(flushMows, 50);
+  }
+
   const engine = createGrass(canvas, {
     columns: state.grassState.columns,
-    seed: 21,
+    seed: state.grassState.seed ?? 21,
     fade: 0.5,
     flowerEvery: 26,
     pointer: 'window',
@@ -134,7 +159,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     reducedMotion: reduced,
     plots: overlayPlots(state),
     mode: modeOf(state),
-    onMow: (from, to, height) => opts.onAction({ type: 'mow', from, to, height }),
+    onMow: (from, to, height) => queueMow(from, to, height),
     onPull: (center, radius) => opts.onAction({ type: 'pull', center, radius }),
     onWater: (id) => {
       if (id != null && !wateredThisSession.has(id)) {
@@ -157,6 +182,14 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   let rewardHiddenAt = -1;
   let reminderHidden = false;
   const wateredThisSession = new Set<number>();
+  const pendingPlants = new Map<number, FlowerKind>();
+
+  function adoptLocalColumns() {
+    state = {
+      ...state,
+      grassState: { ...state.grassState, columns: engine.getColumns(), updatedAt: Date.now() },
+    };
+  }
 
   // ---- care session (qualifying break: 15 s in care mode or a ≥20% cut) ----
   let session: { start: number; cov0: number; awarded: boolean } | null = null;
@@ -247,8 +280,31 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
 <div class="ring" style="--p:${done ? 100 : pct}%" aria-label="${esc(t('hud.break'))} ${done ? 15 : Math.floor(ms / 1000)}/15 s"><b>${done ? '✓' : Math.max(0, 15 - Math.floor(ms / 1000))}</b></div>
 <span class="kbd" title="${esc(t('hud.esc'))}">Esc</span>`;
   }
+  let rewardTimer = 0;
+  function clearRewardTimer() {
+    if (rewardTimer) {
+      clearTimeout(rewardTimer);
+      rewardTimer = 0;
+    }
+  }
   function renderNudge() {
+    clearRewardTimer();
     const pending = state.meta.pendingRewards;
+    const claimed = state.meta.lastClaimedKind;
+    if (claimed && pending <= 0) {
+      nudge.hidden = false;
+      nudge.className = 'nudge reward';
+      nudge.setAttribute('aria-label', t('rew.titleKind', { kind: t(kindKey(claimed)) }));
+      const cut = lastCut ? esc(t('rew.cut', lastCut)) + ' ' : '';
+      nudge.innerHTML = `<button type="button" class="icon-btn x" data-act="hide-reward" aria-label="${esc(t('rem.dismiss'))}" style="width:30px;height:30px">✕</button>
+<div class="row"><div class="art">${sprHTML('seed', 0, 5, claimed)}</div><div><h3>${esc(t('rew.titleKind', { kind: t(kindKey(claimed)) }))}</h3><p>${cut}</p></div></div>
+<div class="actions"><button type="button" class="btn sm" data-act="hide-reward">${esc(t('rew.keep'))}</button></div>`;
+      rewardTimer = window.setTimeout(() => {
+        rewardTimer = 0;
+        opts.onAction({ type: 'dismissReward' });
+      }, REWARD_AUTO_DISMISS_MS);
+      return;
+    }
     if (pending > 0 && rewardHiddenAt !== pending) {
       nudge.hidden = false;
       nudge.className = 'nudge reward';
@@ -256,11 +312,16 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
       const full = totalSeeds(state.garden) >= MAX_SEEDS;
       const kinds = FLOWER_KINDS.map(
         (k) =>
-          `<button type="button" data-claim="${k}" title="${esc(t(kindKey(k)))}">${sprHTML('seed', 0, 3, k)}<span>${esc(t(kindKey(k)))}</span></button>`,
+          `<button type="button" data-claim="${k}" title="${esc(t(kindKey(k)))}">${sprHTML('seed', 0, 4, k)}<span>${esc(t(kindKey(k)))}</span></button>`,
       ).join('');
+      const extra = full
+        ? ''
+        : `<div class="kinds">${kinds}</div>
+<div class="reward-extra"><button type="button" class="btn sm secondary" data-act="surprise">${esc(t('rew.surprise'))}</button>
+<button type="button" class="linkish" data-act="always-random">${esc(t('rew.alwaysRandom'))}</button></div>`;
       nudge.innerHTML = `<button type="button" class="icon-btn x" data-act="hide-reward" aria-label="${esc(t('rem.dismiss'))}" style="width:30px;height:30px">✕</button>
 <div class="row"><div class="art">${sprHTML('seed', 0, 5, 'poppy')}</div><div><h3>${esc(t('rew.title'))}</h3><p>${lastCut ? esc(t('rew.cut', lastCut)) + ' ' : ''}${esc(full ? t('rew.full') : t('rew.body'))}</p></div></div>
-${full ? '' : `<div class="kinds">${kinds}</div>`}
+${extra}
 <div class="actions"><button type="button" class="btn sm" data-act="hide-reward">${esc(t('rew.keep'))}</button></div>`;
       return;
     }
@@ -374,6 +435,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
       dragging = true;
       prevX = x;
       engine.mowAt(x, y);
+      adoptLocalColumns();
       playFrames('scissors', [1, 2, 1, 0], 70, 0);
       canvas.setPointerCapture?.(e.pointerId);
     } else if (mode === 'hand') {
@@ -381,6 +443,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
       setTimeout(
         () => {
           engine.pullAt(x);
+          adoptLocalColumns();
           fx('fx-patch', 'patch', 1, x - 24, y - 24, 3);
         },
         reduced ? 0 : 200,
@@ -397,10 +460,15 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
       canvas.setPointerCapture?.(e.pointerId);
     } else if (mode === 'plant') {
       const id = engine.plantAt(x);
-      if (id != null) {
-        const p = overlayPlots(state).find((pp) => pp.id === id)!;
-        const px = p.x * innerWidth;
+      if (id != null && state.meta.seed) {
         const seedKind = state.meta.seed;
+        pendingPlants.set(id, seedKind);
+        const garden = plant(state.garden, id, seedKind, Date.now(), dayKey(Date.now()));
+        const left = garden.seeds[seedKind] ?? 0;
+        state = { ...state, garden, meta: { ...state.meta, seed: left > 0 ? state.meta.seed : null } };
+        engine.setPlots(overlayPlots(state));
+        const p = overlayPlots(state).find((pp) => pp.id === id)!;
+        const px = p.x * PIXEL;
         const d = document.createElement('div');
         d.className = 'fx-drop';
         d.style.cssText = `left:${px - 30}px;top:${innerHeight - 90}px;animation:none`;
@@ -424,6 +492,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     if (mode !== 'browse') cursor.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
     if (dragging && !boxDragging && mode === 'scissors' && e.buttons & 1) {
       engine.mowAt(e.clientX, e.clientY, prevX ?? e.clientX);
+      adoptLocalColumns();
       prevX = e.clientX;
       if (++snipTick % 3 === 0) {
         cursorFrame('scissors', (snipTick / 3) % 2 ? 2 : 1);
@@ -432,6 +501,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     }
   }
   function onWinUp() {
+    flushMows();
     if (!dragging) return;
     dragging = false;
     prevX = null;
@@ -451,23 +521,64 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     // offset* ignores the hover/open scale so the clamp does not jump.
     return { w: Math.max(8, boxBtn.offsetWidth), h: Math.max(8, boxBtn.offsetHeight) };
   }
-  function applyDock(pos = { x: state.settings.toolboxX, y: state.settings.toolboxY }) {
+  let fallRaf = 0;
+  let fall = { bottom: 0, vy: 0 };
+  let liveLeft = 0;
+  function applyDockAt(left: number, bottom: number) {
     const vp = viewport();
-    const layout = toolboxLayout(pos, vp, boxSize());
-    dock.style.left = `${Math.round(layout.left)}px`;
-    dock.style.bottom = `${Math.round(layout.bottom)}px`;
+    const c = toolboxClampDrag(left, bottom, vp, boxSize());
+    liveLeft = c.left;
+    dock.style.left = `${Math.round(c.left)}px`;
+    dock.style.bottom = `${Math.round(c.bottom)}px`;
     const popW = pop.hidden ? 372 : Math.max(pop.offsetWidth, 200);
-    dock.classList.toggle('is-right', toolboxPopAlignRight(layout.left, popW, vp));
+    dock.classList.toggle('is-right', toolboxPopAlignRight(c.left, popW, vp));
+    return c;
   }
-  function persistDock(pos: { x: number; y: number }) {
+  function applyDock(pos = { x: state.settings.toolboxX, y: 0 }) {
+    const layout = toolboxLayout({ x: pos.x, y: 0 }, viewport(), boxSize());
+    applyDockAt(layout.left, layout.bottom);
+  }
+  function persistDockX(x: number) {
     state = {
       ...state,
-      settings: { ...state.settings, toolboxX: pos.x, toolboxY: pos.y },
+      settings: { ...state.settings, toolboxX: x, toolboxY: 0 },
     };
-    opts.onAction({ type: 'updateSettings', patch: { toolboxX: pos.x, toolboxY: pos.y } });
+    opts.onAction({ type: 'updateSettings', patch: { toolboxX: x, toolboxY: 0 } });
+  }
+  function cancelFall() {
+    if (fallRaf) {
+      cancelAnimationFrame(fallRaf);
+      fallRaf = 0;
+    }
+  }
+  function startFall(left: number, bottom: number) {
+    cancelFall();
+    const rest = toolboxSpans(viewport(), boxSize()).restBottom;
+    const x = toolboxPosFromCss(left, rest, viewport(), boxSize()).x;
+    if (reduced || Math.abs(bottom - rest) < 1) {
+      applyDockAt(left, rest);
+      persistDockX(x);
+      return;
+    }
+    fall = { bottom, vy: 0 };
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.032, (now - last) / 1000);
+      last = now;
+      const s = toolboxFallStep(fall.bottom, fall.vy, rest, dt, false);
+      fall = { bottom: s.bottom, vy: s.vy };
+      applyDockAt(left, s.bottom);
+      if (!s.settled) fallRaf = requestAnimationFrame(step);
+      else {
+        fallRaf = 0;
+        persistDockX(x);
+      }
+    };
+    fallRaf = requestAnimationFrame(step);
   }
   function resetDock() {
-    persistDock({ x: 0, y: 0 });
+    cancelFall();
+    persistDockX(0);
     applyDock({ x: 0, y: 0 });
   }
   const DRAG_THRESHOLD = 5;
@@ -477,29 +588,27 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     const r = dock.getBoundingClientRect();
     grab.dx = e.clientX - r.left;
     grab.dyBottom = r.bottom - e.clientY;
+    cancelFall();
     boxDragging = true;
     boxMoved = false;
     boxBtn.setPointerCapture?.(e.pointerId);
   }
   function onBoxMove(e: PointerEvent) {
     if (!boxDragging) return;
-    const left = e.clientX - grab.dx;
-    const bottom = innerHeight - e.clientY - grab.dyBottom;
-    const pos = toolboxPosFromCss(left, bottom, viewport(), boxSize());
-    const cur = toolboxLayout(
-      { x: state.settings.toolboxX, y: state.settings.toolboxY },
-      viewport(),
-      boxSize(),
-    );
-    if (Math.hypot(left - cur.left, bottom - cur.bottom) <= DRAG_THRESHOLD && !boxMoved) return;
+    const rawLeft = e.clientX - grab.dx;
+    const rawBottom = innerHeight - e.clientY - grab.dyBottom;
+    const c = toolboxClampDrag(rawLeft, rawBottom, viewport(), boxSize());
+    const start = toolboxLayout({ x: state.settings.toolboxX, y: 0 }, viewport(), boxSize());
+    if (Math.hypot(c.left - start.left, c.bottom - start.bottom) <= DRAG_THRESHOLD && !boxMoved) return;
     if (!boxMoved) {
       boxMoved = true;
       dock.classList.add('is-dragging');
       e.preventDefault();
     }
-    applyDock(pos);
-    // Keep settings in sync locally so a mid-drag update() does not snap back.
-    state = { ...state, settings: { ...state.settings, toolboxX: pos.x, toolboxY: pos.y } };
+    applyDockAt(c.left, c.bottom);
+    const pos = toolboxPosFromCss(c.left, c.bottom, viewport(), boxSize());
+    // Horizontal only in local settings so a mid-drag update() keeps the x; y is not persisted.
+    state = { ...state, settings: { ...state.settings, toolboxX: pos.x } };
   }
   function onBoxUp(e: PointerEvent) {
     if (!boxDragging) return;
@@ -510,7 +619,10 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     } catch {
       /* already released */
     }
-    if (boxMoved) persistDock({ x: state.settings.toolboxX, y: state.settings.toolboxY });
+    if (boxMoved) {
+      const bottom = parseFloat(dock.style.bottom || '0') || TOOLBOX_PAD;
+      startFall(liveLeft, bottom);
+    }
     // Leave boxMoved set until after the click so a drag does not toggle the pop.
     setTimeout(() => {
       boxMoved = false;
@@ -522,7 +634,7 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     resetDock();
   }
   function onResize() {
-    if (!boxDragging) applyDock();
+    if (!boxDragging && !fallRaf) applyDock();
   }
 
   // ---- UI events ----
@@ -541,6 +653,11 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
   boxBtn.addEventListener('pointermove', onBoxMove);
   boxBtn.addEventListener('pointerup', onBoxUp);
   boxBtn.addEventListener('pointercancel', onBoxUp);
+  // Also listen on the window: pointer capture can be lost when the host is
+  // pointer-events:none, and the pointer quickly leaves the small crate.
+  addEventListener('pointermove', onBoxMove);
+  addEventListener('pointerup', onBoxUp);
+  addEventListener('pointercancel', onBoxUp);
   boxBtn.addEventListener('dblclick', onBoxDblClick);
   addEventListener('resize', onResize);
   pop.addEventListener('click', (e) => {
@@ -573,6 +690,23 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
       return;
     }
     switch (el.dataset.act) {
+      case 'surprise': {
+        const kind = pickSeedKind(state.garden.seeds, Math.random());
+        opts.onAction({ type: 'claimReward', kind });
+        return;
+      }
+      case 'always-random': {
+        const kind = pickSeedKind(state.garden.seeds, Math.random());
+        opts.onAction({ type: 'updateSettings', patch: { seedPick: 'random' } });
+        opts.onAction({ type: 'claimReward', kind });
+        return;
+      }
+      case 'hide-reward':
+        clearRewardTimer();
+        opts.onAction({ type: 'dismissReward' });
+        rewardHiddenAt = state.meta.pendingRewards;
+        renderNudge();
+        return;
       case 'dismiss':
         reminderHidden = true;
         opts.onAction({ type: 'dismissReminder' });
@@ -587,9 +721,6 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
         state = { ...state, meta: { ...state.meta, tool: 'scissors' } };
         opts.onAction({ type: 'setTool', tool: 'scissors' });
         renderAll();
-        break;
-      case 'hide-reward':
-        rewardHiddenAt = state.meta.pendingRewards;
         break;
     }
     renderNudge();
@@ -625,15 +756,29 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
     root,
     update(next) {
       const prev = state;
-      state = next;
+      // Keep un-acked local cuts (engine min-merges) and optimistic plants so a
+      // stale storage echo cannot hide work already shown on this tab.
+      engine.setColumns(next.grassState.columns);
+      let garden = next.garden;
+      if (pendingPlants.size) {
+        for (const [id, kind] of [...pendingPlants]) {
+          const plot = garden.plots.find((p) => p.id === id);
+          if (plot?.species) pendingPlants.delete(id);
+          else garden = plant(garden, id, kind, Date.now(), dayKey(Date.now()));
+        }
+      }
+      state = {
+        ...next,
+        garden,
+        grassState: { ...next.grassState, columns: engine.getColumns() },
+      };
       t = translator(state.settings.locale);
       if (!next.meta.reminderDue) reminderHidden = false;
       else if (!prev.meta.reminderDue) reminderHidden = false;
-      engine.setColumns(next.grassState.columns);
       engine.setWind(next.settings.wind);
-      engine.setPlots(overlayPlots(next));
+      engine.setPlots(overlayPlots(state));
       renderAll();
-      if (!boxDragging) applyDock();
+      if (!boxDragging && !fallRaf) applyDock();
     },
     openToolbox() {
       setPop(true);
@@ -642,10 +787,16 @@ ${full ? '' : `<div class="kinds">${kinds}</div>`}
       endSession();
       clearInterval(canTimer);
       clearTimeout(animTimer);
+      cancelFall();
+      flushMows();
+      clearRewardTimer();
       engine.destroy();
       reducedMq?.removeEventListener?.('change', onReduced);
       removeEventListener('pointermove', onWinMove);
       removeEventListener('pointerup', onWinUp);
+      removeEventListener('pointermove', onBoxMove);
+      removeEventListener('pointerup', onBoxUp);
+      removeEventListener('pointercancel', onBoxUp);
       removeEventListener('keydown', onKey, true);
       removeEventListener('resize', onResize);
       host.remove();

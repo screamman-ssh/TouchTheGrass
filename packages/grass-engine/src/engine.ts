@@ -4,6 +4,7 @@
  * grows from a ground strip to the full viewport, driven by a stored column height field.
  */
 import {
+  COLUMN_CSS_PX,
   FLOWER_KINDS,
   MOW_FLOOR,
   heightFromWorldY,
@@ -11,12 +12,14 @@ import {
   type PlotStatus,
   type WindSpeed,
 } from '@ttg/core';
+import { layoutBees, layoutBlades, layoutWildflowers } from './layout';
 import { PIXEL, springStep, targetPose, windAt } from './physics';
 import { hexRgba, plantPixels } from './sprites';
-import { bladeGrowthTraits, bladeProgress, hash01 } from './vary';
+import { bladeProgress, hash01 } from './vary';
 
 type RGBA = [number, number, number, number];
 const DIRT_H = 2;
+const COL_WORLD = COLUMN_CSS_PX / PIXEL;
 
 const DAY = [
   { base: hexRgba('#1a4a24'), mid: hexRgba('#2f7a38'), tip: hexRgba('#6ec848') },
@@ -51,7 +54,7 @@ export type EngineMode = 'browse' | 'scissors' | 'hand' | 'can' | 'plant';
 
 export interface OverlayPlot {
   id: number;
-  /** 0..1 of the width. */
+  /** World-x of the plot centre, in world pixels from the left edge (1 world px = PIXEL CSS px). */
   x: number;
   kind: FlowerKind | null;
   stage: 'seed' | 'sprout' | 'bloom';
@@ -118,16 +121,6 @@ interface Particle {
   life: number;
 }
 
-function rngFor(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export interface GrassEngine {
@@ -137,6 +130,8 @@ export interface GrassEngine {
   setPointer(cssX: number | null, cssY?: number): void;
   setReducedMotion(r: boolean): void;
   setWind(wind: WindSpeed): void;
+  /** Current height field (copy). */
+  getColumns(): number[];
   /** Tool gestures, in CSS px relative to the canvas. */
   mowAt(cssX: number, cssY: number, prevCssX?: number): void;
   pullAt(cssX: number): void;
@@ -168,6 +163,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   let reduced = o.reducedMotion;
   let windSpeed: WindSpeed = o.windSpeed ?? 'gentle';
   let columns: number[] = o.columns ?? new Array(64).fill(o.coverage);
+  // Columns we cut/pulled locally, not yet acknowledged by a storage snapshot.
+  let dirty = new Uint8Array(columns.length);
   const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true })!;
   canvas.style.imageRendering = 'pixelated';
 
@@ -212,8 +209,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   }
 
   function colH(x: number) {
-    if (!columns.length) return 0;
-    const i = clamp(Math.floor((x / W) * columns.length), 0, columns.length - 1);
+    if (!columns.length || !(COL_WORLD > 0)) return 0;
+    const i = clamp(Math.floor(x / COL_WORLD), 0, columns.length - 1);
     return columns[i];
   }
 
@@ -226,49 +223,9 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     ctx.imageSmoothingEnabled = false;
     img = ctx.createImageData(W, H);
     px = img.data;
-    const rng = rngFor(o.seed);
-    blades = [];
-    flowers = [];
-    bees = [];
-    let x = 1 + ((rng() * 2) | 0);
-    while (x < W - 1) {
-      const tuft = 2 + ((rng() * 2) | 0);
-      for (let k = 0; k < tuft; k++) {
-        const bx = x + k - ((tuft - 1) >> 1);
-        const u = rng();
-        const g = bladeGrowthTraits(bx, u, o.seed);
-        blades.push({
-          x: bx,
-          u,
-          side: rng() > 0.5 ? 1 : -1,
-          tone: (rng() * 3) | 0,
-          phase: bx * 0.09 + rng() * 0.9,
-          lean: 0,
-          flat: 0,
-          delay: g.delay,
-          power: g.power,
-        });
-      }
-      x += tuft + (rng() < 0.35 ? 1 : 0);
-    }
-    blades.sort((a, b) => b.u - a.u); // short first, tall last (drawn in front)
-    const nf = Math.round(W / o.flowerEvery);
-    for (let f = 0; f < nf; f++)
-      flowers.push({
-        x: 4 + ((rng() * (W - 8)) | 0),
-        kind: (rng() * 7) | 0,
-        u: rng(),
-        phase: rng() * 6,
-        lean: 0,
-        flat: 0,
-      });
-    for (let b = 0; b < o.bees; b++)
-      bees.push({
-        x: rng() * W,
-        vx: (rng() > 0.5 ? 1 : -1) * (0.12 + rng() * 0.12),
-        base: 0.28 + rng() * 0.3,
-        phase: rng() * 6,
-      });
+    blades = layoutBlades(W, o.seed).map((b) => ({ ...b, lean: 0, flat: 0 }));
+    flowers = layoutWildflowers(W, o.seed, o.flowerEvery).map((f) => ({ ...f, lean: 0, flat: 0 }));
+    bees = layoutBees(W, o.seed, o.bees);
   }
 
   /** Blade height in world px. Young grass is even; as it grows a short meadow, a mid layer and a few
@@ -325,7 +282,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
 
   function drawPlots() {
     for (const p of o.plots) {
-      const cx = Math.round(p.x * W);
+      const cx = Math.round(p.x);
       // plot marker: small darker soil specks in the strip (sun-coloured when it is a planting target)
       const target = o.mode === 'plant' && (p.status === 'empty' || p.status === 'lost');
       const speck = target ? SUN_DARK : DIRT[0];
@@ -532,22 +489,48 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     start();
   }
 
-  function setLocalColumns(fromFrac: number, toFrac: number, value: number) {
+  function setLocalColumnsCss(fromCss: number, toCss: number, value: number) {
     const n = columns.length;
-    const a = Math.max(0, Math.floor(Math.min(fromFrac, toFrac) * n));
-    const b = Math.min(n - 1, Math.ceil(Math.max(fromFrac, toFrac) * n));
+    if (dirty.length !== n) dirty = new Uint8Array(n);
+    const a = clamp(Math.floor(Math.min(fromCss, toCss) / COLUMN_CSS_PX), 0, n - 1);
+    const b = clamp(Math.floor(Math.max(fromCss, toCss) / COLUMN_CSS_PX), 0, n - 1);
     columns = columns.slice();
-    for (let i = a; i <= b; i++) columns[i] = Math.min(columns[i], value);
+    for (let i = a; i <= b; i++) {
+      const next = Math.min(columns[i], value);
+      if (next < columns[i]) dirty[i] = 1;
+      columns[i] = next;
+    }
+    // Paint in this pointer turn — don't wait for the storage round-trip or the next rAF.
+    start();
+    draw();
+  }
+
+  function mergeIncomingColumns(incoming: number[]): number[] {
+    if (incoming.length !== columns.length) {
+      dirty = new Uint8Array(incoming.length);
+      return incoming.slice();
+    }
+    const out = incoming.slice();
+    for (let i = 0; i < out.length; i++) {
+      if (!dirty[i]) continue;
+      out[i] = Math.min(out[i], columns[i]);
+      // Echo caught up (or another tab cut even shorter) — this column is acknowledged.
+      if (out[i] <= columns[i] + 1e-6) dirty[i] = 0;
+    }
+    return out;
   }
 
   const api: GrassEngine = {
     setColumns(c) {
-      columns = c.slice();
+      columns = mergeIncomingColumns(c);
       start();
       if (o.still) {
         step(1);
         draw();
       }
+    },
+    getColumns() {
+      return columns.slice();
     },
     setPlots(p) {
       o.plots = p;
@@ -573,28 +556,29 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     },
     mowAt(cssX, cssY, prevCssX) {
       const x = cssX / PIXEL;
-      const px0 = (prevCssX ?? cssX) / PIXEL;
       const y = cssY / PIXEL;
       const r = 4;
-      const from = (Math.min(x, px0) - r) / W;
-      const to = (Math.max(x, px0) + r) / W;
+      const fromCss = Math.min(cssX, prevCssX ?? cssX) - r * PIXEL;
+      const toCss = Math.max(cssX, prevCssX ?? cssX) + r * PIXEL;
       const cut = heightFromWorldY(y, H, DIRT_H);
       const tallest = colH(x);
-      setLocalColumns(from, to, cut);
+      setLocalColumnsCss(fromCss, toCss, cut);
       if (tallest > cut + 0.01) {
         const cutY = H - DIRT_H - cut * (H - DIRT_H);
         spawn(3, x, cutY, DAY[1].tip, r * 2, -1.3, 0.12, 22);
       }
-      o.onMow?.(clamp(from, 0, 1), clamp(to, 0, 1), cut);
+      o.onMow?.(fromCss, toCss, cut);
     },
     pullAt(cssX) {
       const x = cssX / PIXEL;
       const r = 6;
       scars.push({ x: Math.round(x), r });
-      setLocalColumns((x - r) / W, (x + r) / W, 0);
+      const fromCss = cssX - r * PIXEL;
+      const toCss = cssX + r * PIXEL;
+      setLocalColumnsCss(fromCss, toCss, 0);
       spawn(10, x, H - 4, DAY[2].tip, r, -2.2, 0.16, 26);
       spawn(5, x, H - 3, DIRT[1], r, -1.6, 0.16, 22);
-      o.onPull?.(clamp(x / W, 0, 1), r / W);
+      o.onPull?.(cssX, r * PIXEL);
     },
     waterAt(cssX, cssY) {
       const x = cssX / PIXEL;
@@ -618,12 +602,12 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     plantAt(cssX) {
       const p = api.nearestPlot(cssX, true);
       if (!p) return null;
-      spawn(4, p.x * W, H - 3, DIRT[1], 3, -1.2, 0.14, 16);
+      spawn(4, p.x, H - 3, DIRT[1], 3, -1.2, 0.14, 16);
       o.onPlant?.(p.id);
       return p.id;
     },
     nearestPlot(cssX, free) {
-      const x = cssX / PIXEL / W;
+      const x = cssX / PIXEL;
       let best: OverlayPlot | null = null;
       let bd = Infinity;
       for (const p of o.plots) {
@@ -635,7 +619,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
           best = p;
         }
       }
-      return best && bd * W <= 9 ? best : null;
+      return best && bd <= 9 ? best : null;
     },
     resize: onResize,
     redraw() {

@@ -1,8 +1,22 @@
 /** Balancing defaults (SPEC §9). All times in ms unless named otherwise. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
-/** Number of columns in the stored grass height field. The engine maps its world width onto these. */
-export const GRASS_COLUMNS = 192;
+/** Number of columns in the stored grass height field.
+ * Columns are anchored to the left edge of the viewport: column 0 starts at CSS x = 0,
+ * and each column covers `COLUMN_CSS_PX` CSS pixels. A wider tab simply reveals more
+ * columns to the right; a narrower tab shows a prefix of the same field. 384 columns
+ * cover 3840 CSS px, enough for an ultra-wide display. */
+export const GRASS_COLUMNS = 384;
+/** CSS pixels covered by one stored grass column, measured from the left edge. */
+export const COLUMN_CSS_PX = 10;
+
+/** Viewport-heights of scrolling that grow the grass from 0 to full in `scrolling` mode.
+ * Picked so a heavy scroller (~2 screens per minute) reaches full cover in about the
+ * same 40 minutes as the default screen-time setting. */
+export const SCROLL_SCREENS_TO_FULL = 80;
+
+/** Default dwell (ms) of the random-pick seed reward card before it auto-dismisses. */
+export const REWARD_AUTO_DISMISS_MS = 4000;
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;

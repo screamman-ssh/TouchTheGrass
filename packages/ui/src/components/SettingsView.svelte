@@ -1,6 +1,8 @@
 <script lang="ts">
   import {
+    GROWTH_MODES,
     normalizeHost,
+    SEED_PICKS,
     WIND_SPEEDS,
     type Action,
     type Settings,
@@ -112,6 +114,27 @@
     <section class="card pxb">
       <h2><Spr name="tuft" ui scale={2} />{t('set.grow')}</h2>
       <div class="setrow">
+        <span class="l">{t('set.growthMode')}</span>
+        <div class="seg" role="group" aria-label={t('set.growthMode')}>
+          {#each GROWTH_MODES as mode}
+            <button
+              type="button"
+              class:on={s.growthMode === mode}
+              aria-pressed={s.growthMode === mode}
+              onclick={() => set({ growthMode: mode })}
+              >{t(
+                mode === 'screentime'
+                  ? 'set.modeScreen'
+                  : mode === 'scrolling'
+                    ? 'set.modeScroll'
+                    : 'set.modePaused',
+              )}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <p class="hint">{t('set.growthModeHint')}</p>
+      <div class="setrow">
         <label class="l" for="ttg-growth">{t('set.ttf')}</label>
         <span class="v">{s.growthMinutesToFull} {t('min')}</span>
       </div>
@@ -192,6 +215,24 @@
         </div>
       </div>
       <p class="hint">{t('set.remHint')}</p>
+    </section>
+
+    <section class="card pxb">
+      <h2><Spr name="seed" ui scale={2} />{t('set.seedPick')}</h2>
+      <div class="setrow">
+        <div class="seg" role="group" aria-label={t('set.seedPick')}>
+          {#each SEED_PICKS as pick}
+            <button
+              type="button"
+              class:on={s.seedPick === pick}
+              aria-pressed={s.seedPick === pick}
+              onclick={() => set({ seedPick: pick })}
+              >{t(pick === 'random' ? 'set.seedPickRandom' : 'set.seedPickChoose')}</button
+            >
+          {/each}
+        </div>
+      </div>
+      <p class="hint">{t('set.seedPickHint')}</p>
     </section>
   </div>
 

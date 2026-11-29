@@ -125,8 +125,36 @@ export function hoursToNextStage(p: Plot): number | null {
   return Math.max(0, (STAGE_AWAY_MS - p.awayMs) / 3_600_000);
 }
 
-/** Horizontal position (0..1 of the viewport width) of plot `i` on the overlay's footer dirt line.
- * The far-left ~6% is kept for the toolbox crate. */
-export function plotX(i: number, n = MAX_PLOTS): number {
-  return 0.08 + ((i + 0.5) * 0.9) / n;
+/** CSS x of plot 0's centre, from the left edge. Leaves room for the toolbox crate. */
+export const PLOT_ORIGIN_CSS = 80;
+/** Distance between neighbouring plot centres, in CSS pixels (left-anchored, same on every tab). */
+export const PLOT_PITCH_CSS = 96;
+
+/** Horizontal position of plot `i` in CSS pixels from the left edge of the viewport. */
+export function plotCssX(i: number, _n = MAX_PLOTS): number {
+  return PLOT_ORIGIN_CSS + (i + 0.5) * PLOT_PITCH_CSS;
+}
+
+/** @deprecated 0..1 fraction assuming a 1280px-wide view; prefer plotCssX for the overlay. */
+export function plotX(i: number, n = MAX_PLOTS, viewCss = 1280): number {
+  return plotCssX(i, n) / viewCss;
+}
+
+/** Weight for each flower kind when auto-picking a reward seed: kinds the user has fewer of are more likely. */
+export function seedPickWeights(counts: Record<FlowerKind, number>): number[] {
+  return FLOWER_KINDS.map((k) => 1 / (1 + Math.max(0, counts[k] ?? 0)));
+}
+
+/** Pick a flower kind for a reward seed.
+ * `roll` is a 0..1 number (from Math.random or a test). Weights favour kinds with the fewest seeds. */
+export function pickSeedKind(counts: Record<FlowerKind, number>, roll: number): FlowerKind {
+  const weights = seedPickWeights(counts);
+  const total = weights.reduce((s, w) => s + w, 0);
+  let t = (Number.isFinite(roll) ? Math.min(1, Math.max(0, roll)) : 0) * total;
+  if (t >= total) t = total * (1 - Number.EPSILON);
+  for (let i = 0; i < FLOWER_KINDS.length; i++) {
+    t -= weights[i];
+    if (t < 0) return FLOWER_KINDS[i];
+  }
+  return FLOWER_KINDS[FLOWER_KINDS.length - 1];
 }

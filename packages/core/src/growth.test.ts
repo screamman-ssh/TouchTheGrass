@@ -5,7 +5,11 @@ import {
   emptyColumns,
   growColumns,
   heightFromWorldY,
+  columnIndexFromCss,
+  growColumnsByScroll,
+  mergeCutColumns,
   mowRange,
+  mowRangeCss,
   openTimeFromGap,
   pullPatch,
 } from './growth';
@@ -68,5 +72,39 @@ describe('growth', () => {
     expect(heightFromWorldY((H - dirt) / 2, H, dirt)).toBeCloseTo(0.5);
     expect(heightFromWorldY(-10, H, dirt)).toBe(1);
     expect(heightFromWorldY(H + 10, H, dirt)).toBe(0);
+  });
+
+  it('maps CSS x from the left edge onto a stable column index', () => {
+    expect(columnIndexFromCss(0)).toBe(0);
+    expect(columnIndexFromCss(9)).toBe(0);
+    expect(columnIndexFromCss(10)).toBe(1);
+    expect(columnIndexFromCss(100)).toBe(10);
+    const a = mowRangeCss(new Array(40).fill(1), 20, 39, 0.2);
+    expect(a[1]).toBe(1);
+    expect(a[2]).toBe(0.2);
+    expect(a[3]).toBe(0.2);
+    expect(a[4]).toBe(1);
+  });
+
+  it('merges independent cuts by keeping the lower height in each column', () => {
+    const base = new Array(20).fill(0.8);
+    const left = mowRangeCss(base, 0, 19, 0.2); // columns 0–1
+    const right = mowRangeCss(base, 100, 119, 0.1); // columns 10–11
+    const merged = mergeCutColumns(left, right);
+    expect(merged[0]).toBe(0.2);
+    expect(merged[4]).toBe(0.8);
+    expect(merged[10]).toBe(0.1);
+    expect(merged[15]).toBe(0.8);
+    // order of merge does not matter
+    expect(mergeCutColumns(right, left)).toEqual(merged);
+  });
+
+  it('grows by scrolled screen-heights at the documented rate', () => {
+    const cols = new Array(8).fill(0);
+    // 80 screens → full. 8 screens → 0.1
+    const next = growColumnsByScroll(cols, 8 * 900, 900, 80);
+    expect(next[0]).toBeCloseTo(0.1);
+    expect(growColumnsByScroll(cols, 0, 900)[0]).toBe(0);
+    expect(growColumnsByScroll(new Array(8).fill(0.95), 80 * 900, 900, 80)[0]).toBe(1);
   });
 });

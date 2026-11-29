@@ -162,6 +162,7 @@ describe('extensionEnabled', () => {
 
   it('blocks care actions and seed rewards while disabled', () => {
     let s = defaultState(T0);
+    s = reduce(s, { type: 'updateSettings', patch: { seedPick: 'choose' } }, T0);
     s = reduce(s, { type: 'break' }, T0);
     expect(s.meta.pendingRewards).toBe(1);
     s = reduce(s, { type: 'updateSettings', patch: { extensionEnabled: false } }, T0);
@@ -170,5 +171,57 @@ describe('extensionEnabled', () => {
     expect(reduce(s, { type: 'mow', from: 0, to: 1, height: 0 }, T0).grassState.columns).toEqual(
       s.grassState.columns,
     );
+  });
+});
+
+describe('growth modes', () => {
+  it('does not grow grass in paused mode, while screen-time and reminders still tick only in screentime', () => {
+    let paused = defaultState(T0);
+    paused = reduce(paused, { type: 'updateSettings', patch: { growthMode: 'paused' } }, T0);
+    paused = openFor(10, paused);
+    expect(coverage(paused.grassState.columns)).toBe(0);
+    expect(paused.statsDaily[dayKey(T0)].browserMinutes).toBeCloseTo(10);
+    expect(paused.meta.reminderDue).toBe(false);
+
+    let scroll = defaultState(T0);
+    scroll = reduce(scroll, { type: 'updateSettings', patch: { growthMode: 'scrolling' } }, T0);
+    scroll = openFor(10, scroll);
+    expect(coverage(scroll.grassState.columns)).toBe(0);
+    scroll = reduce(scroll, { type: 'scroll', dy: 8 * 900, screenH: 900 }, T0);
+    expect(coverage(scroll.grassState.columns)).toBeCloseTo(0.1);
+  });
+
+  it('ignores scroll input unless growthMode is scrolling', () => {
+    let s = defaultState(T0);
+    s = reduce(s, { type: 'scroll', dy: 10_000, screenH: 800 }, T0);
+    expect(coverage(s.grassState.columns)).toBe(0);
+  });
+});
+
+describe('random seed pick', () => {
+  it('awards a kind immediately on a break when seedPick is random (the default)', () => {
+    let s = defaultState(T0);
+    expect(s.settings.seedPick).toBe('random');
+    s = reduce(s, { type: 'break', roll: 0.15 }, T0);
+    expect(s.meta.pendingRewards).toBe(0);
+    expect(s.meta.lastClaimedKind).toBeTruthy();
+    expect(s.garden.seeds[s.meta.lastClaimedKind!]).toBe(1);
+    expect(s.statsDaily[dayKey(T0)].seedsEarned).toBe(1);
+    expect(s.statsDaily[dayKey(T0)].breaks).toBe(1);
+  });
+
+  it('the same roll always awards the same kind, and choose mode leaves the pick to the user', () => {
+    const a = reduce(defaultState(T0), { type: 'break', roll: 0.8 }, T0);
+    const b = reduce(defaultState(T0), { type: 'break', roll: 0.8 }, T0);
+    expect(a.meta.lastClaimedKind).toBe(b.meta.lastClaimedKind);
+    let s = reduce(defaultState(T0), { type: 'updateSettings', patch: { seedPick: 'choose' } }, T0);
+    s = reduce(s, { type: 'break' }, T0);
+    expect(s.meta.pendingRewards).toBe(1);
+    expect(s.meta.lastClaimedKind).toBeNull();
+    s = reduce(s, { type: 'claimReward', kind: 'cosmos' }, T0);
+    expect(s.garden.seeds.cosmos).toBe(1);
+    expect(s.meta.pendingRewards).toBe(0);
+    s = reduce(s, { type: 'dismissReward' }, T0);
+    expect(s.meta.lastClaimedKind).toBeNull();
   });
 });
