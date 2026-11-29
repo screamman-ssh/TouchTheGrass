@@ -53,4 +53,4 @@ If this policy changes, the new text will be published at the same URL and the d
 
 ## Contact
 
-This is an open-source project. Questions and requests can be opened as issues on [the GitHub repository](https://github.com/screamman-ssh/TouchTheGrass).
+Questions and requests can be opened as issues on [the GitHub repository](https://github.com/screamman-ssh/TouchTheGrass).
