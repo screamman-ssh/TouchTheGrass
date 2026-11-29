@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The in-page toolbox can be dragged anywhere on the page. On release it falls back onto the grass with a small bounce (or snaps down if you prefer reduced motion). Its horizontal place is stored; it always rests on the grass, and can be reset from Settings or by double-clicking the crate.
 - A growth-mode setting: screen time (the default), scrolling (about 80 screen-heights to full cover, so a heavy scroller matches the 40-minute pace), or paused (grass stays put; flowers still need watering on the same daily schedule).
 - Reward seeds default to a random pick (kinds you have fewer of are a bit more likely), with a short “+1 Daisy seed” card. Switch to a one-tap chooser in Settings; the card also has “Surprise me” and “Always pick for me”.
-- The landing-page preview is framed in a small pixel-art browser window (tabs, lock and address bar).
+- The landing-page preview is framed in a small pixel-art browser window with a plain tab silhouette on the top bar.
 
 - A clearly visible on/off switch for the grass overlay in the popup and settings. The change applies to open tabs immediately, without a reload. The toolbar badge shows `OFF` when the overlay is disabled.
 - Scissors now cut each swath of grass to the height of the stroke: a high pass leaves taller grass, a low pass cuts it short, and blades already shorter than the cut are left alone. They regrow from that height.
@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The landing preview's browser chrome is a single empty tab shape (no window dots, favicon, title, close or address bar).
 - Grass, blades and flowers are laid out from a stored seed and world-x anchored to the left edge of the screen (10 CSS px per stored column), so every tab and reload shows the same meadow. The overlay mounts at `document_start` and draws the first frame from cached storage with no fade-in.
 - The popup tool row no longer shows an Esc label (the Esc key still puts a tool away on the page).
 - Switched the monorepo package manager from pnpm to Bun.
