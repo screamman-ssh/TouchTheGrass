@@ -158,6 +158,25 @@
   bottom: 10px;
   z-index: 26;
 }
+.scroll-odo {
+  position: absolute;
+  left: calc(100% + 6px);
+  bottom: 6px;
+  pointer-events: none;
+  font: 700 11px/1 var(--font-display);
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 rgba(10, 40, 20, 0.35);
+  padding: 3px 5px 2px;
+  white-space: nowrap;
+  image-rendering: pixelated;
+}
+.toolbox-dock.is-right .scroll-odo {
+  left: auto;
+  right: calc(100% + 6px);
+}
 .toolbox-dock.is-dragging .toolbox {
   cursor: grabbing;
   transform: scale(1);
@@ -404,7 +423,8 @@
 .toolbox-pop[hidden],
 .hud[hidden],
 .nudge[hidden],
-.tool-cursor[hidden] {
+.tool-cursor[hidden],
+.scroll-odo[hidden] {
   display: none;
 }
 .hud {

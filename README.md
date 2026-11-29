@@ -1,6 +1,6 @@
 # TouchTheGrass
 
-A tiny pixel meadow grows along the bottom of every web page the longer you keep your browser open. Mow it with scissors, yank patches by hand, plant flowers on the dirt line, and take a real break from the screen.
+A tiny pixel meadow grows along the bottom of every web page as you doomscroll, so you know when to go touch the real thing. Mow it with scissors, yank patches by hand, plant flowers on the dirt line. A small readout tracks how far you have scrolled today.
 
 - **Free, no account.** Everything stays in your browser (`chrome.storage.local`); nothing is sent to a server.
 - **Browser extension** for Chrome, Edge and Firefox (Manifest V3).
@@ -69,12 +69,13 @@ Build first (`bun run build:ext`), then:
 - **Chrome / Edge:** open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick `E:\Project\TouchTheGrass\apps\extension\.output\chrome-mv3`.
 - **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick any file inside `E:\Project\TouchTheGrass\apps\extension\.output\firefox-mv3` (for example `manifest.json`). Temporary add-ons are removed when Firefox restarts.
 
-Pin the extension, open any normal web page and keep browsing: the grass grows at the bottom. Click the crate in the bottom-left corner for tools and seeds.
+Pin the extension, open any normal web page and start scrolling: the grass grows at the bottom, and a small readout on the toolbox shows today's scroll distance. Click the crate in the bottom-left corner for tools and seeds.
 
 ## How it works (short)
 
-- The **background service worker** is the only writer of state. An alarm ticks every 30 s; growth only counts while the browser is open (gaps longer than 3 minutes count as closed or asleep, and the grass freezes).
-- Grass reaches full cover after the "time to full cover" setting (default 40 minutes of open browser time). Cutting 20% of it or 15 s of care counts as a **break** and earns a seed.
+- The **background service worker** is the only writer of state. An alarm ticks every 30 s. New installs grow grass as you scroll (about 80 screen-heights to full cover). Screen time (open-browser minutes, default 40 minutes to full cover) and paused remain options; existing users keep their saved mode. Gaps longer than 3 minutes count as closed or asleep, and screen-time growth freezes.
+- **Scroll distance** is counted in every mode, across tabs, and shown in metres (or kilometres). Today's total resets at local midnight; a lifetime total is kept. You can hide the on-page readout in Settings.
+- Cutting 20% of the grass or 15 s of care counts as a **break** and earns a seed.
 - **Flowers:** 12 plots on the dirt line. A flower moves up one stage per 8 hours away. Water once a day: 1 day missed = thirsty, 2 = wilted, 3 = lost (the plot frees up).
 - The **website** talks to the extension with `window.postMessage` (protocol v1). The extension's bridge script only runs on `https://screamman-ssh.github.io/TouchTheGrass/*`, and only a short allow-list of actions is accepted.
 

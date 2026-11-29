@@ -2,7 +2,7 @@
   "name": "touchthegrass",
   "private": true,
   "version": "0.1.0",
-  "description": "A pixel meadow grows over your browser the longer you stay. Mow it, pull it, plant flowers \u2014 and take a break.",
+  "description": "Grass that grows while you doomscroll, so you know when to go touch the real thing. Mow it, pull it, plant flowers.",
   "license": "MIT",
   "type": "module",
   "packageManager": "bun@1.4.5",

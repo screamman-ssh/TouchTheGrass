@@ -60,6 +60,7 @@ describe('breaks and stats', () => {
         seedsEarned: 0,
         mowSeconds: 0,
         pullCount: 0,
+        scrollPx: 0,
       },
       '2026-11-27': {
         date: '2026-11-27',
@@ -68,6 +69,7 @@ describe('breaks and stats', () => {
         seedsEarned: 0,
         mowSeconds: 0,
         pullCount: 0,
+        scrollPx: 0,
       },
     };
     expect(streak(stats, '2026-11-28')).toBe(2);
@@ -117,7 +119,8 @@ describe('extensionEnabled', () => {
   });
 
   it('does not count a disabled gap as open or away time after re-enable', () => {
-    let s = openFor(10);
+    let s = reduce(defaultState(T0), { type: 'updateSettings', patch: { growthMode: 'screentime' } }, T0);
+    s = openFor(10, s);
     const cols = s.grassState.columns.slice();
     const mins = s.statsDaily[dayKey(T0)]!.browserMinutes;
     const tOff = s.meta.lastTickAt;
@@ -191,10 +194,24 @@ describe('growth modes', () => {
     expect(coverage(scroll.grassState.columns)).toBeCloseTo(0.1);
   });
 
-  it('ignores scroll input unless growthMode is scrolling', () => {
+  it('records scroll distance in screen-time mode without growing grass', () => {
     let s = defaultState(T0);
+    s = reduce(s, { type: 'updateSettings', patch: { growthMode: 'screentime' } }, T0);
     s = reduce(s, { type: 'scroll', dy: 10_000, screenH: 800 }, T0);
     expect(coverage(s.grassState.columns)).toBe(0);
+    expect(s.statsDaily[dayKey(T0)].scrollPx).toBe(10_000);
+    expect(s.meta.scrollPxTotal).toBe(10_000);
+  });
+
+  it('defaults growth to scrolling for new installs and keeps a stored screen-time setting', () => {
+    expect(defaultSettings().growthMode).toBe('scrolling');
+    expect(defaultSettings().showScrollDistance).toBe(true);
+    expect(sanitizeSettings({ ...defaultSettings(), growthMode: 'screentime' }).growthMode).toBe(
+      'screentime',
+    );
+    expect(normalize({ settings: { growthMode: 'screentime' } } as never, T0).settings.growthMode).toBe(
+      'screentime',
+    );
   });
 });
 

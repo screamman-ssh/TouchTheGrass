@@ -101,6 +101,14 @@ export default defineContentScript({
         const batch = pendingChanges;
         pendingChanges = {};
         state = tick(stateFromChanges(state, batch), Date.now());
+        const keys = Object.keys(batch);
+        const live = overlay;
+        const odoOnly =
+          live && visible(state) && keys.length > 0 && keys.every((k) => k === 'statsDaily' || k === 'meta');
+        if (odoOnly) {
+          live.updateOdometer(state);
+          return;
+        }
         sync();
       }, 50);
     });
@@ -118,7 +126,7 @@ export default defineContentScript({
     };
     document.addEventListener('visibilitychange', onVis);
 
-    // Scroll growth: send accumulated |delta| to the background (it no-ops unless mode is scrolling).
+    // Scroll distance (and, in scrolling mode, grass growth): send accumulated |delta|.
     let scrollAcc = 0;
     let scrollH = innerHeight || 800;
     let lastScrollY = window.scrollY || 0;
@@ -130,7 +138,6 @@ export default defineContentScript({
       const h = scrollH;
       scrollAcc = 0;
       if (!(dy > 2) || !state.settings.extensionEnabled) return;
-      if (state.settings.growthMode !== 'scrolling') return;
       dispatch({ type: 'scroll', dy, screenH: Math.max(1, h) }).catch(() => {});
     }
     function accScroll(dy: number) {

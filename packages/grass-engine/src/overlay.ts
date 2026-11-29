@@ -12,6 +12,8 @@ import {
   coverage,
   coverageWord,
   dayKey,
+  formatScrollDistance,
+  todayScrollPx,
   isQualifyingBreak,
   kindKey,
   plotCssX,
@@ -56,6 +58,8 @@ export interface OverlayOptions {
 
 export interface OverlayController {
   update(state: TtgState): void;
+  /** Paint only the scroll-distance readout (cheap path for storage echoes). */
+  updateOdometer(state: TtgState): void;
   openToolbox(): void;
   destroy(): void;
   readonly engine: GrassEngine;
@@ -113,6 +117,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   <div class="ttg-layer">
     <div class="toolbox-dock">
       <button type="button" class="toolbox" aria-expanded="false"></button>
+      <div class="scroll-odo" hidden></div>
       <div class="toolbox-pop pxb raised" role="dialog" hidden></div>
     </div>
     <div class="hud" role="status" aria-live="polite" hidden></div>
@@ -128,6 +133,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   const canvas = $<HTMLCanvasElement>('canvas.grass');
   const dock = $<HTMLDivElement>('.toolbox-dock');
   const boxBtn = $<HTMLButtonElement>('.toolbox');
+  const odo = $<HTMLDivElement>('.scroll-odo');
   const pop = $<HTMLDivElement>('.toolbox-pop');
   const hud = $<HTMLDivElement>('.hud');
   const nudge = $<HTMLElement>('.nudge');
@@ -433,6 +439,19 @@ ${extra}
       if (mode !== 'plant') startSession();
     }
   }
+  function paintOdo() {
+    const show =
+      state.settings.extensionEnabled &&
+      state.settings.overlayEnabled &&
+      state.settings.showScrollDistance !== false;
+    if (!show) {
+      odo.hidden = true;
+      return;
+    }
+    const px = todayScrollPx(state.statsDaily, dayKey(Date.now()));
+    odo.hidden = false;
+    odo.textContent = formatScrollDistance(px, state.settings.locale);
+  }
   function renderAll() {
     rootEl.lang = state.settings.locale;
     rootEl.classList.toggle('paused', !state.settings.overlayEnabled);
@@ -441,6 +460,7 @@ ${extra}
     renderPop();
     renderHud();
     renderNudge();
+    paintOdo();
     applyDock();
   }
 
@@ -816,6 +836,11 @@ ${extra}
   return {
     engine,
     root,
+    updateOdometer(next) {
+      state = { ...state, statsDaily: next.statsDaily, meta: next.meta, settings: next.settings };
+      t = translator(state.settings.locale);
+      paintOdo();
+    },
     update(next) {
       const prev = state;
       // Keep un-acked local cuts (engine min-merges) and optimistic plants so a

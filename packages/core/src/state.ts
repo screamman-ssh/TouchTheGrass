@@ -31,7 +31,7 @@ import {
   resample,
 } from './growth';
 import { sanitizeToolboxPos } from './toolbox';
-import { bumpDay, prune } from './stats';
+import { bumpDay, emptyDay, prune } from './stats';
 import {
   DEFAULT_GROWTH_MODE,
   DEFAULT_SEED_PICK,
@@ -66,6 +66,7 @@ export function defaultSettings(lang?: string): Settings {
     seedPick: DEFAULT_SEED_PICK,
     toolboxX: 0,
     toolboxY: 0,
+    showScrollDistance: true,
   };
 }
 
@@ -93,6 +94,7 @@ export function defaultState(now: number, lang?: string): TtgState {
       seed: null,
       lastClaimedKind: null,
       lastClaimedAt: 0,
+      scrollPxTotal: 0,
     },
   };
 }
@@ -120,8 +122,15 @@ export function normalize(raw: Partial<TtgState> | undefined, now: number, lang?
           : meadowSeedFrom(raw.meta?.installedAt ?? now),
     },
     garden,
-    statsDaily: raw.statsDaily ?? {},
-    meta: { ...d.meta, ...(raw.meta ?? {}), schemaVersion: SCHEMA_VERSION },
+    statsDaily: Object.fromEntries(
+      Object.entries(raw.statsDaily ?? {}).map(([k, day]) => [k, { ...emptyDay(k), ...day, date: k }]),
+    ),
+    meta: {
+      ...d.meta,
+      ...(raw.meta ?? {}),
+      schemaVersion: SCHEMA_VERSION,
+      scrollPxTotal: Math.max(0, Number(raw.meta?.scrollPxTotal) || 0),
+    },
   };
 }
 
@@ -254,14 +263,19 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
         statsDaily: bumpDay(s.statsDaily, today, { pullCount: 1 }),
       };
     case 'scroll': {
-      if (s.settings.growthMode !== 'scrolling') return s;
       const dy = Math.abs(a.dy);
-      if (!(dy > 0) || !(a.screenH > 0)) return s;
-      return {
+      if (!(dy > 0)) return s;
+      const next = {
         ...s,
+        statsDaily: bumpDay(s.statsDaily, today, { scrollPx: dy }),
+        meta: { ...s.meta, scrollPxTotal: (s.meta.scrollPxTotal ?? 0) + dy },
+      };
+      if (s.settings.growthMode !== 'scrolling' || !(a.screenH > 0)) return next;
+      return {
+        ...next,
         grassState: {
-          ...s.grassState,
-          columns: growColumnsByScroll(s.grassState.columns, dy, a.screenH),
+          ...next.grassState,
+          columns: growColumnsByScroll(next.grassState.columns, dy, a.screenH),
           updatedAt: now,
         },
       };
@@ -384,6 +398,7 @@ export function sanitizeSettings(x: Settings): Settings {
       : DEFAULT_SEED_PICK,
     toolboxX: toolbox.x,
     toolboxY: toolbox.y,
+    showScrollDistance: x.showScrollDistance !== false,
   };
 }
 
