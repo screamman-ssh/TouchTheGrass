@@ -18,6 +18,10 @@ export interface Settings {
   locale: Locale;
   /** Sway speed of the grass. Off keeps the meadow still. */
   wind: WindSpeed;
+  /** Toolbox left position as a 0..1 fraction of the travel range (survives resize). */
+  toolboxX: number;
+  /** Toolbox height within the ground band, 0..1 (0 = bottom). */
+  toolboxY: number;
 }
 
 export interface GrassState {

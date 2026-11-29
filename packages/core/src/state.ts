@@ -11,6 +11,7 @@ import {
 import { addDays, dayKey, daysBetween } from './dates';
 import { advanceFlowers, applyNeglect, awardSeed, emptyGarden, emptyPlot, plant, water } from './garden';
 import { emptyColumns, growColumns, mowRange, openTimeFromGap, pullPatch, resample } from './growth';
+import { sanitizeToolboxPos } from './toolbox';
 import { bumpDay, prune } from './stats';
 import {
   DEFAULT_WIND,
@@ -36,6 +37,8 @@ export function defaultSettings(lang?: string): Settings {
     excludedHosts: [],
     locale: defaultLocale(lang),
     wind: DEFAULT_WIND,
+    toolboxX: 0,
+    toolboxY: 0,
   };
 }
 
@@ -265,6 +268,7 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
 export function sanitizeSettings(x: Settings): Settings {
   const num = (v: unknown, lo: number, hi: number, d: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
+  const toolbox = sanitizeToolboxPos({ x: x.toolboxX, y: x.toolboxY });
   return {
     growthMinutesToFull: num(x.growthMinutesToFull, 15, 120, 40),
     reminderMinutes: num(x.reminderMinutes, 5, 60, 20),
@@ -276,6 +280,8 @@ export function sanitizeSettings(x: Settings): Settings {
       : [],
     locale: x.locale === 'th' ? 'th' : 'en',
     wind: (WIND_SPEEDS as readonly string[]).includes(x.wind) ? (x.wind as WindSpeed) : DEFAULT_WIND,
+    toolboxX: toolbox.x,
+    toolboxY: toolbox.y,
   };
 }
 
