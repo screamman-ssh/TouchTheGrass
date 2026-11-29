@@ -165,7 +165,7 @@
           aria-pressed={state.settings.growthMode === mode}
           onclick={() => dispatch({ type: 'updateSettings', patch: { growthMode: mode } })}
         >
-          {t(modeKeys[mode])}{#if mode === 'scrolling'}<i class="rec">{t('pop.recommended')}</i>{/if}
+          {t(modeKeys[mode])}
         </button>
       {/each}
     </div>

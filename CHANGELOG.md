@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Removed the [Default] labels from the popup and settings segmented controls (Grass grows and Growth speed) so the buttons have more room.
 - Scroll growth presets are now Slow 400 m, Normal [Default] 200 m, and Fast 100 m to full grass. Saved preset names are kept, so an existing Normal setting now uses 200 m.
 - Scroll growth is much slower and is measured in metres scrolled, not viewport-heights. The old rate was 80 screen-heights to full cover (about 17 m in an 800 px-tall window, or 23 m at 1080 px). The new Normal default is 400 m.
 - Doomscrolling is now the main idea: new installs default to scroll growth, the popup lists Scroll first (marked [Default]), and the website, README, store listing and popup copy drop the old “give your eyes a moment away from the screen” framing. Tagline: “Grass that grows while you doomscroll, so you know when to go touch the real thing.” The landing preview shows the scroll-distance readout next to the toolbox.
