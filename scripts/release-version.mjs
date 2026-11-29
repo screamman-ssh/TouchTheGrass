@@ -1,13 +1,13 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Bump the single source-of-truth version (root package.json) and sync it to every
  * workspace package.json — including apps/extension, which WXT copies into the
  * store manifest. Manifest versions are plain dotted numbers (X.Y.Z) only.
  *
- *   pnpm release:version patch|minor|major|X.Y.Z
- *   pnpm release:version 0.2.0 --dry-run
- *   pnpm release:version notes          # print the changelog section for the current version
- *   pnpm release:version check          # all package.json files share one X.Y.Z
+ *   bun run release:version patch|minor|major|X.Y.Z
+ *   bun run release:version 0.2.0 --dry-run
+ *   bun run release:version notes          # print the changelog section for the current version
+ *   bun run release:version check          # all package.json files share one X.Y.Z
  *
  * The bump command updates CHANGELOG.md, commits `chore(release): vX.Y.Z` and
  * tags `vX.Y.Z`. It does not push.
@@ -62,7 +62,7 @@ export function bumpVersion(current, spec) {
   if (spec === 'major') return `${major + 1}.0.0`;
   if (spec === 'minor') return `${major}.${minor + 1}.0`;
   if (spec === 'patch') return `${major}.${minor}.${patch + 1}`;
-  throw new Error(`Usage: pnpm release:version <patch|minor|major|X.Y.Z>  (got "${spec}")`);
+  throw new Error(`Usage: bun run release:version <patch|minor|major|X.Y.Z>  (got "${spec}")`);
 }
 
 export function extractNotes(changelog, version) {
@@ -206,7 +206,7 @@ function runBump(spec) {
 try {
   if (!cmd || cmd === 'help' || flags.has('--help')) {
     console.log(
-      'Usage:\n  pnpm release:version <patch|minor|major|X.Y.Z> [--dry-run] [--no-git]\n  pnpm release:version notes\n  pnpm release:version check',
+      'Usage:\n  bun run release:version <patch|minor|major|X.Y.Z> [--dry-run] [--no-git]\n  bun run release:version notes\n  bun run release:version check',
     );
     process.exit(cmd ? 0 : 1);
   }
