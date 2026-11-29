@@ -214,6 +214,33 @@ describe('growth modes', () => {
     expect(coverage(slow.grassState.columns)).toBeCloseTo(0.25);
   });
 
+  it('grows at a custom metre rate and keeps the last valid custom value on bad input', () => {
+    expect(defaultSettings().scrollMetersToFull).toBe(200);
+    expect(
+      normalize({ settings: { scrollGrowthSpeed: 'normal' } } as never, T0).settings.scrollGrowthSpeed,
+    ).toBe('normal');
+    expect(
+      normalize({ settings: { scrollGrowthSpeed: 'normal' } } as never, T0).settings.scrollMetersToFull,
+    ).toBe(200);
+
+    let s = reduce(
+      defaultState(T0),
+      { type: 'updateSettings', patch: { scrollGrowthSpeed: 'custom', scrollMetersToFull: 250 } },
+      T0,
+    );
+    expect(s.settings.scrollGrowthSpeed).toBe('custom');
+    expect(s.settings.scrollMetersToFull).toBe(250);
+    s = reduce(s, { type: 'scroll', dy: scrollPxToFull('custom', 250), screenH: 800 }, T0);
+    expect(coverage(s.grassState.columns)).toBeCloseTo(1);
+
+    s = reduce(s, { type: 'updateSettings', patch: { scrollMetersToFull: Number.NaN } }, T0);
+    expect(s.settings.scrollMetersToFull).toBe(250);
+    s = reduce(s, { type: 'updateSettings', patch: { scrollMetersToFull: 4 } }, T0);
+    expect(s.settings.scrollMetersToFull).toBe(10);
+    s = reduce(s, { type: 'updateSettings', patch: { scrollMetersToFull: 50_000 } }, T0);
+    expect(s.settings.scrollMetersToFull).toBe(10_000);
+  });
+
   it('records scroll distance in screen-time mode without growing grass', () => {
     let s = defaultState(T0);
     s = reduce(s, { type: 'updateSettings', patch: { growthMode: 'screentime' } }, T0);

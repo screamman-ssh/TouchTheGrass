@@ -13,7 +13,7 @@ export type GrowthMode = (typeof GROWTH_MODES)[number];
 export const DEFAULT_GROWTH_MODE: GrowthMode = 'scrolling';
 
 /** How quickly grass grows in scrolling mode (metres of scrolling to full cover). */
-export const SCROLL_GROWTH_SPEEDS = ['slow', 'normal', 'fast'] as const;
+export const SCROLL_GROWTH_SPEEDS = ['slow', 'normal', 'fast', 'custom'] as const;
 export type ScrollGrowthSpeed = (typeof SCROLL_GROWTH_SPEEDS)[number];
 export const DEFAULT_SCROLL_GROWTH_SPEED: ScrollGrowthSpeed = 'normal';
 
@@ -43,8 +43,10 @@ export interface Settings {
   toolboxY: number;
   /** Show today's scroll-distance readout on the on-page toolbox. Popup always shows today + total. */
   showScrollDistance: boolean;
-  /** Scroll-mode growth speed. Missing values migrate to Normal. */
+  /** Scroll-mode growth speed. Missing values migrate to Normal; saved preset ids keep their names. */
   scrollGrowthSpeed: ScrollGrowthSpeed;
+  /** Metres of scrolling to full cover when speed is Custom. Ignored for named presets. */
+  scrollMetersToFull: number;
 }
 
 export interface GrassState {

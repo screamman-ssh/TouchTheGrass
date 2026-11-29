@@ -73,7 +73,7 @@ Pin the extension, open any normal web page and start scrolling: the grass grows
 
 ## How it works (short)
 
-- The **background service worker** is the only writer of state. An alarm ticks every 30 s. New installs grow grass as you scroll (400 m to full cover at the default Normal speed; Slow is 800 m, Fast is 200 m). Screen time (open-browser minutes, default 40 minutes to full cover) and paused remain options; existing users keep their saved mode. Gaps longer than 3 minutes count as closed or asleep, and screen-time growth freezes.
+- The **background service worker** is the only writer of state. An alarm ticks every 30 s. New installs grow grass as you scroll (200 m to full cover at the default Normal speed; Slow is 400 m, Fast is 100 m, or a custom number of metres). Screen time (open-browser minutes, default 40 minutes to full cover) and paused remain options; existing users keep their saved mode. Gaps longer than 3 minutes count as closed or asleep, and screen-time growth freezes.
 - **Scroll distance** is counted in every mode, across tabs, and shown in metres (or kilometres). Today's total resets at local midnight; a lifetime total is kept. You can hide the on-page readout in Settings.
 - Cutting 20% of the grass or 15 s of care counts as a **break** and earns a seed.
 - **Flowers:** 12 plots on the dirt line. A flower moves up one stage per 8 hours away. Water once a day: 1 day missed = thirsty, 2 = wilted, 3 = lost (the plot frees up).

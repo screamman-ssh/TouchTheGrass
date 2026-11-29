@@ -10,10 +10,13 @@ export const GRASS_COLUMNS = 384;
 /** CSS pixels covered by one stored grass column, measured from the left edge. */
 export const COLUMN_CSS_PX = 10;
 
-/** Metres of scrolling that grow the grass from 0 to full at each scroll-growth speed.
- * Normal (the default) is 400 m, in the middle of a 300–500 m range. The previous
- * rate was 80 viewport-heights — about 17–23 m depending on window height. */
-export const SCROLL_METERS_TO_FULL = { slow: 800, normal: 400, fast: 200 } as const;
+/** Metres of scrolling that grow the grass from 0 to full at each named speed.
+ * Normal (the default) is 200 m. Saved preset ids keep their names across rate changes. */
+export const SCROLL_METERS_TO_FULL = { slow: 400, normal: 200, fast: 100 } as const;
+/** Allowed range for a custom metres-to-full value (integers). */
+export const SCROLL_METERS_MIN = 10;
+export const SCROLL_METERS_MAX = 10_000;
+export const DEFAULT_SCROLL_METERS_TO_FULL = SCROLL_METERS_TO_FULL.normal;
 
 /** Default dwell (ms) of the random-pick seed reward card before it auto-dismisses. */
 export const REWARD_AUTO_DISMISS_MS = 4000;

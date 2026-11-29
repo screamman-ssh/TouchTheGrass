@@ -5,10 +5,13 @@ import {
   MINUTE,
   MOW_FLOOR,
   PULL_FLOOR,
+  DEFAULT_SCROLL_METERS_TO_FULL,
+  SCROLL_METERS_MAX,
+  SCROLL_METERS_MIN,
   SCROLL_METERS_TO_FULL,
 } from './constants';
 import { CSS_PX_PER_METER } from './scroll-distance';
-import { DEFAULT_SCROLL_GROWTH_SPEED, type ScrollGrowthSpeed } from './types';
+import type { ScrollGrowthSpeed } from './types';
 
 export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -148,15 +151,30 @@ export function mergeCutColumns(a: number[], b: number[]): number[] {
   return out;
 }
 
-/** Metres of scrolling to grow from bare dirt to full cover for a speed preset. */
-export function metersToFullFor(speed?: ScrollGrowthSpeed | string): number {
+/** Integer metres in the allowed custom range, or `fallback` when the value is not a number. */
+export function sanitizeScrollMetersToFull(
+  v: unknown,
+  fallback: unknown = DEFAULT_SCROLL_METERS_TO_FULL,
+): number {
+  const parse = (x: unknown): number | null => {
+    if (typeof x === 'string' && x.trim() === '') return null;
+    const n = typeof x === 'number' ? x : typeof x === 'string' ? Number(x.trim()) : NaN;
+    if (!Number.isFinite(n)) return null;
+    return Math.min(SCROLL_METERS_MAX, Math.max(SCROLL_METERS_MIN, Math.round(n)));
+  };
+  return parse(v) ?? parse(fallback) ?? DEFAULT_SCROLL_METERS_TO_FULL;
+}
+
+/** Metres of scrolling to grow from bare dirt to full cover for a speed (or a custom value). */
+export function metersToFullFor(speed?: ScrollGrowthSpeed | string, customMeters?: number): number {
+  if (speed === 'custom') return sanitizeScrollMetersToFull(customMeters);
   if (speed === 'slow' || speed === 'fast' || speed === 'normal') return SCROLL_METERS_TO_FULL[speed];
-  return SCROLL_METERS_TO_FULL[DEFAULT_SCROLL_GROWTH_SPEED];
+  return SCROLL_METERS_TO_FULL.normal;
 }
 
 /** CSS pixels of scrolling that grow the grass from 0 to full at this speed. */
-export function scrollPxToFull(speed?: ScrollGrowthSpeed | string): number {
-  return metersToFullFor(speed) * CSS_PX_PER_METER;
+export function scrollPxToFull(speed?: ScrollGrowthSpeed | string, customMeters?: number): number {
+  return metersToFullFor(speed, customMeters) * CSS_PX_PER_METER;
 }
 
 /** Grow the field by scrolled distance. `deltaPx` is accumulated |scroll| in CSS pixels.
