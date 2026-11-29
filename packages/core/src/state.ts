@@ -5,6 +5,7 @@ import {
   GRASS_COLUMNS,
   MAX_SEEDS,
   MINUTE,
+  DEFAULT_SCROLL_METERS_TO_FULL,
   SCHEMA_VERSION,
   SNOOZE_MS,
   type FlowerKind,
@@ -26,6 +27,7 @@ import {
   growColumns,
   growColumnsByScroll,
   metersToFullFor,
+  sanitizeScrollMetersToFull,
   mowRangeCss,
   openTimeFromGap,
   pullPatchCss,
@@ -72,6 +74,7 @@ export function defaultSettings(lang?: string): Settings {
     toolboxY: 0,
     showScrollDistance: true,
     scrollGrowthSpeed: DEFAULT_SCROLL_GROWTH_SPEED,
+    scrollMetersToFull: DEFAULT_SCROLL_METERS_TO_FULL,
   };
 }
 
@@ -283,7 +286,7 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
           columns: growColumnsByScroll(
             next.grassState.columns,
             dy,
-            metersToFullFor(s.settings.scrollGrowthSpeed),
+            metersToFullFor(s.settings.scrollGrowthSpeed, s.settings.scrollMetersToFull),
           ),
           updatedAt: now,
         },
@@ -370,7 +373,7 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
         },
       };
     case 'updateSettings':
-      return { ...s, settings: sanitizeSettings({ ...s.settings, ...a.patch }) };
+      return { ...s, settings: sanitizeSettings({ ...s.settings, ...a.patch }, s.settings) };
     case 'setExcluded': {
       const host = normalizeHost(a.host);
       if (!host) return s;
@@ -384,7 +387,7 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
   }
 }
 
-export function sanitizeSettings(x: Settings): Settings {
+export function sanitizeSettings(x: Settings, prev?: Settings): Settings {
   const num = (v: unknown, lo: number, hi: number, d: number) =>
     typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d;
   const toolbox = sanitizeToolboxPos({ x: x.toolboxX, y: x.toolboxY });
@@ -411,6 +414,7 @@ export function sanitizeSettings(x: Settings): Settings {
     scrollGrowthSpeed: (SCROLL_GROWTH_SPEEDS as readonly string[]).includes(x.scrollGrowthSpeed)
       ? (x.scrollGrowthSpeed as ScrollGrowthSpeed)
       : DEFAULT_SCROLL_GROWTH_SPEED,
+    scrollMetersToFull: sanitizeScrollMetersToFull(x.scrollMetersToFull, prev?.scrollMetersToFull),
   };
 }
 

@@ -8,6 +8,7 @@ import {
   columnIndexFromCss,
   growColumnsByScroll,
   metersToFullFor,
+  sanitizeScrollMetersToFull,
   scrollPxToFull,
   mergeCutColumns,
   mowRange,
@@ -103,11 +104,14 @@ describe('growth', () => {
   });
 
   it('maps scroll-growth presets to metres and grows by scrolled distance, not screen height', () => {
-    expect(metersToFullFor('slow')).toBe(800);
-    expect(metersToFullFor('normal')).toBe(400);
-    expect(metersToFullFor('fast')).toBe(200);
-    expect(metersToFullFor(undefined)).toBe(400);
-    expect(metersToFullFor('nope')).toBe(400);
+    expect(metersToFullFor('slow')).toBe(400);
+    expect(metersToFullFor('normal')).toBe(200);
+    expect(metersToFullFor('fast')).toBe(100);
+    expect(metersToFullFor(undefined)).toBe(200);
+    expect(metersToFullFor('nope')).toBe(200);
+    expect(metersToFullFor('custom', 350)).toBe(350);
+    expect(metersToFullFor('custom', 3)).toBe(10);
+    expect(metersToFullFor('custom', 20_000)).toBe(10_000);
 
     const cols = new Array(8).fill(0);
     const normalPx = scrollPxToFull('normal');
@@ -121,5 +125,19 @@ describe('growth', () => {
       0.5,
     );
     expect(growColumnsByScroll(cols, normalPx, metersToFullFor('fast'))[0]).toBe(1);
+    expect(growColumnsByScroll(cols, scrollPxToFull('custom', 250), 250)[0]).toBeCloseTo(1);
+  });
+
+  it('clamps custom metres to integers in 10–10000 and keeps the last valid value on bad input', () => {
+    expect(sanitizeScrollMetersToFull(250)).toBe(250);
+    expect(sanitizeScrollMetersToFull(250.6)).toBe(251);
+    expect(sanitizeScrollMetersToFull(3)).toBe(10);
+    expect(sanitizeScrollMetersToFull(0)).toBe(10);
+    expect(sanitizeScrollMetersToFull(99_999)).toBe(10_000);
+    expect(sanitizeScrollMetersToFull(' 120 ')).toBe(120);
+    expect(sanitizeScrollMetersToFull('', 350)).toBe(350);
+    expect(sanitizeScrollMetersToFull('nope', 350)).toBe(350);
+    expect(sanitizeScrollMetersToFull(Number.NaN, 350)).toBe(350);
+    expect(sanitizeScrollMetersToFull(undefined)).toBe(200);
   });
 });

@@ -2,12 +2,9 @@
   import {
     GROWTH_MODES,
     normalizeHost,
-    SCROLL_GROWTH_SPEEDS,
     SEED_PICKS,
     WIND_SPEEDS,
-    metersToFullFor,
     type Action,
-    type ScrollGrowthSpeed,
     type Settings,
     type Translate,
     type TtgState,
@@ -16,6 +13,7 @@
   import Spr from './Spr.svelte';
   import Grass from './Grass.svelte';
   import Toggle from './Toggle.svelte';
+  import GrowthSpeedPicker from './GrowthSpeedPicker.svelte';
 
   let {
     state: data,
@@ -36,11 +34,6 @@
     [20, 'set.fast'],
   ];
   const reminderSteps = [10, 15, 20, 30, 45, 60];
-  const speedKeys: Record<ScrollGrowthSpeed, 'set.speedSlow' | 'set.speedNormal' | 'set.speedFast'> = {
-    slow: 'set.speedSlow',
-    normal: 'set.speedNormal',
-    fast: 'set.speedFast',
-  };
   const windKeys: Record<WindSpeed, 'set.windOff' | 'set.windCalm' | 'set.windGentle' | 'set.windBreezy'> = {
     off: 'set.windOff',
     calm: 'set.windCalm',
@@ -153,25 +146,16 @@
       </div>
       <p class="hint">{t('set.growthModeHint')}</p>
       {#if s.growthMode === 'scrolling'}
-        <div class="setrow">
+        <div class="setrow" style="margin-bottom:6px">
           <span class="l">{t('set.growthSpeed')}</span>
-          <div class="seg" role="group" aria-label={t('set.growthSpeed')}>
-            {#each SCROLL_GROWTH_SPEEDS as speed}
-              <button
-                type="button"
-                class:on={s.scrollGrowthSpeed === speed}
-                aria-pressed={s.scrollGrowthSpeed === speed}
-                onclick={() => set({ scrollGrowthSpeed: speed })}
-                >{t(speedKeys[speed])}{#if speed === 'normal'}<i class="rec">{t('pop.recommended')}</i
-                  >{/if}</button
-              >
-            {/each}
-          </div>
         </div>
-        <p class="hint">
-          {t('set.growthSpeedHint')}
-          {t('pop.growthSpeedHint', { n: metersToFullFor(s.scrollGrowthSpeed) })}
-        </p>
+        <GrowthSpeedPicker
+          speed={s.scrollGrowthSpeed}
+          customMeters={s.scrollMetersToFull}
+          {t}
+          onChange={(patch) => set(patch)}
+        />
+        <p class="hint">{t('set.growthSpeedHint')}</p>
       {/if}
       {#if s.growthMode === 'screentime'}
         <div class="setrow">

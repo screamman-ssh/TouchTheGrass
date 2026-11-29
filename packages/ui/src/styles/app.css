@@ -781,3 +781,53 @@ body.page > .site-foot {
   margin: 0 3px 6px;
   font-weight: 700;
 }
+
+.seg.wrap {
+  flex-wrap: wrap;
+}
+.seg.speeds > button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 3px;
+}
+.meters-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 3px 0;
+}
+.meters-row .k {
+  font: 800 11px var(--font-body);
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+:lang(th) .meters-row .k {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+.meters-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.meters-row .input {
+  width: 88px;
+  height: 36px;
+  margin: 3px;
+  padding: 0 8px;
+  text-align: right;
+  font: 700 18px/1 var(--font-display);
+}
+.meters-row .unit {
+  font: 800 13px var(--font-body);
+  color: var(--ink-3);
+  min-width: 1.5em;
+}
+.growth-speed-hint {
+  margin: 4px 3px 0;
+  font-weight: 700;
+}
