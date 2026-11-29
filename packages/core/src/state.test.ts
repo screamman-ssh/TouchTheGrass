@@ -221,7 +221,17 @@ describe('random seed pick', () => {
     s = reduce(s, { type: 'claimReward', kind: 'cosmos' }, T0);
     expect(s.garden.seeds.cosmos).toBe(1);
     expect(s.meta.pendingRewards).toBe(0);
+    expect(s.meta.lastClaimedKind).toBeNull();
     s = reduce(s, { type: 'dismissReward' }, T0);
     expect(s.meta.lastClaimedKind).toBeNull();
+  });
+
+  it('a celebrate claim (choose-mode timeout / pick-for-me) sets lastClaimedKind for the confirmation card', () => {
+    let s = reduce(defaultState(T0), { type: 'updateSettings', patch: { seedPick: 'choose' } }, T0);
+    s = reduce(s, { type: 'break' }, T0);
+    s = reduce(s, { type: 'claimReward', kind: 'daisy', celebrate: true }, T0);
+    expect(s.garden.seeds.daisy).toBe(1);
+    expect(s.meta.pendingRewards).toBe(0);
+    expect(s.meta.lastClaimedKind).toBe('daisy');
   });
 });

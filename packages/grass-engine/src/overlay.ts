@@ -22,6 +22,9 @@ import {
   translator,
   MINUTE,
   REWARD_AUTO_DISMISS_MS,
+  REWARD_CHOOSE_MS,
+  REWARD_CONFIRM_MS,
+  startVisibleCountdown,
   toolboxClampDrag,
   toolboxFallStep,
   toolboxLayout,
@@ -33,6 +36,7 @@ import {
   type FlowerKind,
   type Tool,
   type TtgState,
+  type VisibleCountdown,
 } from '@ttg/core';
 import { createGrass, type EngineMode, type GrassEngine, type OverlayPlot } from './engine';
 import { PIXEL } from './physics';
@@ -281,57 +285,117 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
 <span class="kbd" title="${esc(t('hud.esc'))}">Esc</span>`;
   }
   let rewardTimer = 0;
+  let chooseClock: VisibleCountdown | null = null;
+  let nudgeView = '';
+  /** After a choose-mode auto-pick, the confirmation card dismisses faster. */
+  let confirmQuick = false;
+
   function clearRewardTimer() {
     if (rewardTimer) {
       clearTimeout(rewardTimer);
       rewardTimer = 0;
     }
+    if (chooseClock) {
+      chooseClock.stop();
+      chooseClock = null;
+    }
+  }
+  function closeBtn(act: string): string {
+    // CSS-drawn mark: the ✕ glyph is missing in Pixelify, which left an empty square.
+    return `<button type="button" class="icon-btn x" data-act="${act}" aria-label="${esc(t('rem.dismiss'))}"><span class="x-mark" aria-hidden="true"></span></button>`;
+  }
+  function tabVisible(): boolean {
+    return typeof document === 'undefined' ? true : !document.hidden;
+  }
+  function paintChooseCountdown(remainingMs: number) {
+    const secs = Math.max(0, Math.ceil(remainingMs / 1000));
+    const nEl = nudge.querySelector('.countdown-n');
+    const bar = nudge.querySelector('.countdown-bar i') as HTMLElement | null;
+    const wrap = nudge.querySelector('.countdown-bar');
+    if (nEl) nEl.textContent = t('rew.countdown', { n: secs });
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, (remainingMs / REWARD_CHOOSE_MS) * 100))}%`;
+    wrap?.setAttribute('aria-valuenow', String(secs));
+  }
+  function autoPickReward() {
+    if (state.meta.pendingRewards <= 0) return;
+    if (totalSeeds(state.garden) >= MAX_SEEDS) {
+      rewardHiddenAt = state.meta.pendingRewards;
+      opts.onAction({ type: 'dismissReward' });
+      renderNudge();
+      return;
+    }
+    const kind = pickSeedKind(state.garden.seeds, Math.random());
+    confirmQuick = true;
+    opts.onAction({ type: 'claimReward', kind, celebrate: true });
+  }
+  function startChooseClock() {
+    chooseClock?.stop();
+    chooseClock = startVisibleCountdown({
+      durationMs: REWARD_CHOOSE_MS,
+      isVisible: tabVisible,
+      onTick: paintChooseCountdown,
+      onTimeout: autoPickReward,
+    });
+    paintChooseCountdown(REWARD_CHOOSE_MS);
   }
   function renderNudge() {
-    clearRewardTimer();
     const pending = state.meta.pendingRewards;
     const claimed = state.meta.lastClaimedKind;
-    if (claimed && pending <= 0) {
+    let view = 'none';
+    if (claimed && pending <= 0) view = `claimed:${claimed}`;
+    else if (pending > 0 && rewardHiddenAt !== pending) view = `choose:${pending}`;
+    else if (state.meta.reminderDue && !reminderHidden) view = 'reminder';
+    // Don't rebuild (and reset timers) when the same card is still showing.
+    if (view === nudgeView && view !== 'none') return;
+    nudgeView = view;
+    clearRewardTimer();
+
+    if (view.startsWith('claimed:')) {
       nudge.hidden = false;
       nudge.className = 'nudge reward';
-      nudge.setAttribute('aria-label', t('rew.titleKind', { kind: t(kindKey(claimed)) }));
-      const cut = lastCut ? esc(t('rew.cut', lastCut)) + ' ' : '';
-      nudge.innerHTML = `<button type="button" class="icon-btn x" data-act="hide-reward" aria-label="${esc(t('rem.dismiss'))}" style="width:30px;height:30px">✕</button>
-<div class="row"><div class="art">${sprHTML('seed', 0, 5, claimed)}</div><div><h3>${esc(t('rew.titleKind', { kind: t(kindKey(claimed)) }))}</h3><p>${cut}</p></div></div>
+      nudge.setAttribute('aria-label', t('rew.titleKind', { kind: t(kindKey(claimed!)) }));
+      const cut = lastCut ? esc(t('rew.cut', lastCut)) : '';
+      nudge.innerHTML = `${closeBtn('hide-reward')}
+<div class="row"><div class="art">${sprHTML('seed', 0, 3, claimed)}</div><div><h3>${esc(t('rew.titleKind', { kind: t(kindKey(claimed!)) }))}</h3>${cut ? `<p>${cut}</p>` : ''}</div></div>
 <div class="actions"><button type="button" class="btn sm" data-act="hide-reward">${esc(t('rew.keep'))}</button></div>`;
+      const dwell = confirmQuick ? REWARD_CONFIRM_MS : REWARD_AUTO_DISMISS_MS;
+      confirmQuick = false;
       rewardTimer = window.setTimeout(() => {
         rewardTimer = 0;
         opts.onAction({ type: 'dismissReward' });
-      }, REWARD_AUTO_DISMISS_MS);
+      }, dwell);
       return;
     }
-    if (pending > 0 && rewardHiddenAt !== pending) {
+    confirmQuick = false;
+    if (view.startsWith('choose:')) {
       nudge.hidden = false;
       nudge.className = 'nudge reward';
       nudge.setAttribute('aria-label', t('rew.title'));
       const full = totalSeeds(state.garden) >= MAX_SEEDS;
-      const kinds = FLOWER_KINDS.map(
-        (k) =>
-          `<button type="button" data-claim="${k}" title="${esc(t(kindKey(k)))}">${sprHTML('seed', 0, 4, k)}<span>${esc(t(kindKey(k)))}</span></button>`,
-      ).join('');
+      const kinds = FLOWER_KINDS.map((k) => {
+        const name = esc(t(kindKey(k)));
+        return `<button type="button" data-claim="${k}" title="${name}" aria-label="${name}">${sprHTML('seed', 0, 3, k)}</button>`;
+      }).join('');
       const extra = full
         ? ''
-        : `<div class="kinds">${kinds}</div>
-<div class="reward-extra"><button type="button" class="btn sm secondary" data-act="surprise">${esc(t('rew.surprise'))}</button>
-<button type="button" class="linkish" data-act="always-random">${esc(t('rew.alwaysRandom'))}</button></div>`;
-      nudge.innerHTML = `<button type="button" class="icon-btn x" data-act="hide-reward" aria-label="${esc(t('rem.dismiss'))}" style="width:30px;height:30px">✕</button>
-<div class="row"><div class="art">${sprHTML('seed', 0, 5, 'poppy')}</div><div><h3>${esc(t('rew.title'))}</h3><p>${lastCut ? esc(t('rew.cut', lastCut)) + ' ' : ''}${esc(full ? t('rew.full') : t('rew.body'))}</p></div></div>
+        : `<div class="countdown"><span class="countdown-n">${esc(t('rew.countdown', { n: 15 }))}</span>
+<div class="meter countdown-bar" role="progressbar" aria-valuemin="0" aria-valuemax="15" aria-valuenow="15"><i style="width:100%"></i></div></div>
+<div class="kinds">${kinds}</div>
+<div class="reward-extra"><button type="button" class="linkish" data-act="always-random">${esc(t('rew.alwaysRandom'))}</button></div>`;
+      nudge.innerHTML = `${closeBtn('hide-reward')}
+<div class="row"><div class="art">${sprHTML('seed', 0, 3, 'poppy')}</div><div><h3>${esc(t('rew.title'))}</h3><p>${esc(full ? t('rew.full') : t('rew.body'))}</p></div></div>
 ${extra}
-<div class="actions"><button type="button" class="btn sm" data-act="hide-reward">${esc(t('rew.keep'))}</button></div>`;
+<div class="actions"><button type="button" class="btn sm" data-act="surprise">${esc(t('rew.keep'))}</button></div>`;
+      if (!full) startChooseClock();
       return;
     }
-    if (state.meta.reminderDue && !reminderHidden) {
+    if (view === 'reminder') {
       nudge.hidden = false;
       nudge.className = 'nudge';
       nudge.setAttribute('aria-label', t('rem.title'));
       const cov = Math.round(coverage(state.grassState.columns) * 100);
       const mins = Math.round(state.meta.reminderOpenMs / MINUTE) || state.settings.reminderMinutes;
-      nudge.innerHTML = `<button type="button" class="icon-btn x" data-act="dismiss" aria-label="${esc(t('rem.dismiss'))}" style="width:30px;height:30px">✕</button>
+      nudge.innerHTML = `${closeBtn('dismiss')}
 <div class="row"><div class="art">${sprHTML('scissors', 0, 3)}</div><div><h3>${esc(t('rem.title'))}</h3><p>${esc(t('rem.body', { n: mins }))}</p></div></div>
 <div class="meter"><i style="width:${cov}%"></i></div><div class="xs muted" style="margin:0 3px;font-weight:800;display:flex;justify-content:space-between"><span>${esc(t('rem.grass', { n: cov }))}</span><span>${esc(t('rem.next', { n: state.settings.reminderMinutes }))}</span></div>
 <div class="actions"><button type="button" class="btn sm" data-act="open">${esc(t('rem.open'))}</button><button type="button" class="btn sm secondary" data-act="snooze">${esc(t('rem.snooze'))}</button></div>`;
@@ -690,21 +754,19 @@ ${extra}
       return;
     }
     switch (el.dataset.act) {
-      case 'surprise': {
-        const kind = pickSeedKind(state.garden.seeds, Math.random());
-        opts.onAction({ type: 'claimReward', kind });
+      case 'surprise':
+        autoPickReward();
         return;
-      }
       case 'always-random': {
-        const kind = pickSeedKind(state.garden.seeds, Math.random());
         opts.onAction({ type: 'updateSettings', patch: { seedPick: 'random' } });
-        opts.onAction({ type: 'claimReward', kind });
+        autoPickReward();
         return;
       }
       case 'hide-reward':
         clearRewardTimer();
         opts.onAction({ type: 'dismissReward' });
         rewardHiddenAt = state.meta.pendingRewards;
+        nudgeView = '';
         renderNudge();
         return;
       case 'dismiss':
