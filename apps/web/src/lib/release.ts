@@ -5,7 +5,7 @@
  * store badges on the landing page, paste the listing URLs below. Leave them empty
  * to keep the badges hidden. Chrome Web Store can be added here later the same way.
  */
-// apps/web/package.json stays in lockstep with the root version via pnpm release:version.
+// apps/web/package.json stays in lockstep with the root version via bun run release:version.
 import rootPkg from '../../package.json';
 
 export const VERSION: string = rootPkg.version;

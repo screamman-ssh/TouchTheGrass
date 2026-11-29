@@ -1,5 +1,5 @@
 // Generates the extension toolbar icons from the "tuft" pixel sprite (no dependencies).
-// Usage: node scripts/make-icons.mjs
+// Usage: bun scripts/make-icons.mjs
 import { writeFileSync, readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 

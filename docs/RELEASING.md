@@ -1,10 +1,10 @@
 # Releasing TouchTheGrass
 
-Versioning uses **plain dotted numbers** (`X.Y.Z`) only. Browser stores reject pre-release suffixes (`-beta`, and so on). The single source of truth is the root `package.json` `version` field. `pnpm release:version` copies it to every workspace package, including `apps/extension/package.json`, which WXT writes into the extension manifest.
+Versioning uses **plain dotted numbers** (`X.Y.Z`) only. Browser stores reject pre-release suffixes (`-beta`, and so on). The single source of truth is the root `package.json` `version` field. `bun run release:version` copies it to every workspace package, including `apps/extension/package.json`, which WXT writes into the extension manifest.
 
 ## First release (v0.1.0)
 
-The repository is already at **0.1.0**, with a matching changelog entry. Do **not** run `pnpm release:version` for this version — that would bump to 0.1.1. Once this work is on `main`, create and push the tag only:
+The repository is already at **0.1.0**, with a matching changelog entry. Do **not** run `bun run release:version` for this version — that would bump to 0.1.1. Once this work is on `main`, create and push the tag only:
 
 ```powershell
 cd E:\Project\TouchTheGrass
@@ -19,7 +19,7 @@ That starts the Release workflow. Later versions use the bump command below.
 ## Cut a release (Windows / PowerShell)
 
 
-Prerequisites: Node 22, pnpm (see the root [README](../README.md)), and a clean `main` except for changelog notes you are about to ship.
+Prerequisites: Bun 1.4+ (see the root [README](../README.md)), and a clean `main` except for changelog notes you are about to ship.
 
 ```powershell
 cd E:\Project\TouchTheGrass
@@ -33,11 +33,11 @@ git pull
 # 2. Bump every package.json, move [Unreleased] into a dated version
 #    section, commit `chore(release): vX.Y.Z`, and tag `vX.Y.Z`.
 #    Pick one:
-pnpm release:version patch          # 0.1.0 → 0.1.1
-pnpm release:version minor          # 0.1.0 → 0.2.0
-pnpm release:version major          # 0.1.0 → 1.0.0
-pnpm release:version 0.2.0          # set an explicit X.Y.Z
-pnpm release:version patch --dry-run
+bun run release:version patch          # 0.1.0 → 0.1.1
+bun run release:version minor          # 0.1.0 → 0.2.0
+bun run release:version major          # 0.1.0 → 1.0.0
+bun run release:version 0.2.0          # set an explicit X.Y.Z
+bun run release:version patch --dry-run
 
 # 3. Push the commit and the tag (this is what starts the Release workflow)
 git push origin main --follow-tags
@@ -126,7 +126,7 @@ The grass overlay and toolbox are drawn on web pages (except sites you exclude).
 ## Handy commands
 
 ```powershell
-pnpm release:version check     # every package.json is on the same X.Y.Z
-pnpm release:version notes     # print the changelog section for the current version
-pnpm zip                       # chrome + firefox + sources zips in apps\extension\.output\
+bun run release:version check     # every package.json is on the same X.Y.Z
+bun run release:version notes     # print the changelog section for the current version
+bun run zip                       # chrome + firefox + sources zips in apps\extension\.output\
 ```

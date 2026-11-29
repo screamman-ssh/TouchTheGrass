@@ -3,7 +3,7 @@ dist
 .output
 .wxt
 .astro
-pnpm-lock.yaml
+bun.lock
 packages/grass-engine/src/sprite-data.ts
 **/_locales/**
 *.md

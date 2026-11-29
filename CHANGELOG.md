@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Switched the monorepo package manager from pnpm to Bun.
 - Removed the dedicated Garden page, nav links and "Open garden" entry points. Flower seeding on the overlay (seeds, plots, watering can) is unchanged.
 - Stopped promoting the project as open source or MIT-licensed on the website, popup and store listing copy. The `LICENSE` file and `package.json` license field remain.
 

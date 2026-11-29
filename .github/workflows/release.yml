@@ -22,31 +22,29 @@ jobs:
       AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
 
       - name: Verify the tag matches the package version
         run: |
-          node scripts/release-version.mjs check
-          ver=$(node -p "require('./package.json').version")
+          bun scripts/release-version.mjs check
+          ver=$(bun -e "console.log(require('./package.json').version)")
           tag="${GITHUB_REF_NAME}"
           if [ "$tag" != "v$ver" ]; then
             echo "Tag $tag does not match package.json version $ver"
             exit 1
           fi
 
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun run test
       - name: Build and zip (Chrome/Edge + Firefox + AMO sources)
-        run: pnpm zip
+        run: bun run zip
 
       - name: Changelog notes for this version
-        run: node scripts/release-version.mjs notes > /tmp/release-notes.md
+        run: bun scripts/release-version.mjs notes > /tmp/release-notes.md
 
       - name: Create GitHub Release
         env:
@@ -63,7 +61,7 @@ jobs:
         if: ${{ env.EDGE_PRODUCT_ID != '' && env.EDGE_CLIENT_ID != '' && env.EDGE_API_KEY != '' }}
         working-directory: apps/extension
         run: |
-          pnpm wxt submit \
+          bunx wxt submit \
             --edge-zip .output/touchthegrass-chrome.zip
 
       - name: Skip Edge Add-ons publish
@@ -78,7 +76,7 @@ jobs:
           FIREFOX_JWT_SECRET: ${{ env.AMO_JWT_SECRET }}
           FIREFOX_EXTENSION_ID: touchthegrass@screamman-ssh.github.io
         run: |
-          pnpm wxt submit \
+          bunx wxt submit \
             --firefox-zip .output/touchthegrass-firefox.zip \
             --firefox-sources-zip .output/touchthegrass-sources.zip \
             --firefox-channel listed

@@ -5,22 +5,22 @@
   "description": "A pixel meadow grows over your browser the longer you stay. Mow it, pull it, plant flowers \u2014 and take a break.",
   "license": "MIT",
   "type": "module",
-  "packageManager": "pnpm@10.34.6",
+  "packageManager": "bun@1.4.5",
   "engines": {
-    "node": ">=22"
+    "bun": ">=1.4.0"
   },
   "scripts": {
-    "dev": "pnpm --filter extension dev",
-    "dev:firefox": "pnpm --filter extension dev:firefox",
-    "dev:web": "pnpm --filter web dev",
-    "build": "pnpm --filter extension --filter web run build",
-    "build:ext": "pnpm --filter extension build && pnpm --filter extension build:firefox",
-    "zip": "pnpm --filter extension zip && pnpm --filter extension zip:firefox",
+    "dev": "bun run --filter extension dev",
+    "dev:firefox": "bun run --filter extension dev:firefox",
+    "dev:web": "bun run --filter web dev",
+    "build": "bun run --filter extension --filter web build",
+    "build:ext": "bun run --filter extension build && bun run --filter extension build:firefox",
+    "zip": "bun run --filter extension zip && bun run --filter extension zip:firefox",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "typecheck": "pnpm -r run typecheck",
-    "release:version": "node scripts/release-version.mjs"
+    "typecheck": "bun run --filter '*' --if-present typecheck",
+    "release:version": "bun scripts/release-version.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
@@ -36,5 +36,9 @@
     "typescript": "^5.9.0",
     "typescript-eslint": "^8.74.0",
     "vitest": "^4.0.0"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

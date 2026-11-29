@@ -21,48 +21,50 @@ packages/
 scripts/          make-icons.mjs; release-version.mjs (bumps X.Y.Z, changelog, tag)
 ```
 
-## Setup on Windows (PowerShell)
+## Setup on Windows
 
 Prerequisites:
 
-- [Node.js 22 LTS](https://nodejs.org/) (or newer)
+- [Bun](https://bun.sh/) 1.4 or newer
 - Git
 - Chrome or Edge, and/or Firefox 128+
 
-```powershell
-# 1. Get the code
-cd E:\Project
+Node.js is not required. Install Bun from Command Prompt or PowerShell with:
+
+```bat
+powershell -c "irm bun.sh/install.ps1 | iex"
+```
+
+Then close and reopen the terminal so `bun` is on your PATH (`bun -v` should print a version).
+
+```bat
+cd /d E:\Project
 git clone https://github.com/screamman-ssh/TouchTheGrass.git
-cd E:\Project\TouchTheGrass
-
-# 2. Enable pnpm through Corepack (ships with Node). Run once, as admin if it complains.
-corepack enable
-corepack prepare pnpm@10.34.6 --activate
-pnpm -v
-
-# 3. Install dependencies
-pnpm install
+cd /d E:\Project\TouchTheGrass
+bun install
 ```
 
 ### Everyday commands
 
+Use `bun run test` (not `bun test`) so Vitest runs, not Bun's built-in test runner.
+
 | Command            | What it does                                                                     |
 | ------------------ | -------------------------------------------------------------------------------- |
-| `pnpm dev`         | Run the extension in dev mode (opens Chrome with it loaded, hot reload)          |
-| `pnpm dev:firefox` | The same in Firefox (MV3)                                                        |
-| `pnpm dev:web`     | Run the website at <http://localhost:4321/TouchTheGrass/>                        |
-| `pnpm build`       | Build the Chrome/Edge extension and the website                                  |
-| `pnpm build:ext`   | Build the extension for Chrome/Edge **and** Firefox                              |
-| `pnpm zip`         | Make `touchthegrass-chrome.zip` and `touchthegrass-firefox.zip` in `apps\extension\.output\` |
-| `pnpm lint`        | ESLint + Prettier check                                                          |
-| `pnpm format`      | Auto-format everything with Prettier                                             |
-| `pnpm test`        | Vitest unit tests                                                                |
-| `pnpm typecheck`   | TypeScript / svelte-check                                                        |
-| `pnpm release:version patch` | Bump every package to the next patch (or `minor` / `major` / `X.Y.Z`), update CHANGELOG.md, commit and tag. Does not push. See [docs/RELEASING.md](docs/RELEASING.md). |
+| `bun run dev`         | Run the extension in dev mode (opens Chrome with it loaded, hot reload)          |
+| `bun run dev:firefox` | The same in Firefox (MV3)                                                        |
+| `bun run dev:web`     | Run the website at <http://localhost:4321/TouchTheGrass/>                        |
+| `bun run build`       | Build the Chrome/Edge extension and the website                                  |
+| `bun run build:ext`   | Build the extension for Chrome/Edge **and** Firefox                              |
+| `bun run zip`         | Make `touchthegrass-chrome.zip` and `touchthegrass-firefox.zip` in `apps\extension\.output\` |
+| `bun run lint`        | ESLint + Prettier check                                                          |
+| `bun run format`      | Auto-format everything with Prettier                                             |
+| `bun run test`        | Vitest unit tests                                                                |
+| `bun run typecheck`   | TypeScript / svelte-check                                                        |
+| `bun run release:version patch` | Bump every package to the next patch (or `minor` / `major` / `X.Y.Z`), update CHANGELOG.md, commit and tag. Does not push. See [docs/RELEASING.md](docs/RELEASING.md). |
 
 ### Load the extension unpacked
 
-Build first (`pnpm build:ext`), then:
+Build first (`bun run build:ext`), then:
 
 - **Chrome / Edge:** open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick `E:\Project\TouchTheGrass\apps\extension\.output\chrome-mv3`.
 - **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick any file inside `E:\Project\TouchTheGrass\apps\extension\.output\firefox-mv3` (for example `manifest.json`). Temporary add-ons are removed when Firefox restarts.
@@ -86,7 +88,7 @@ The `CI` workflow runs lint, typecheck, tests and both builds on every push and 
 
 ## Releases and stores
 
-Tagged versions (`vX.Y.Z`) are cut with `pnpm release:version` and published as GitHub Releases (Chrome zip for sideload, Firefox zip, and an AMO sources zip). Optional automatic submit to **Edge Add-ons** and **Firefox AMO** is documented in [docs/RELEASING.md](docs/RELEASING.md). A Chrome Web Store listing is a possible later addition, not part of the current workflow.
+Tagged versions (`vX.Y.Z`) are cut with `bun run release:version` and published as GitHub Releases (Chrome zip for sideload, Firefox zip, and an AMO sources zip). Optional automatic submit to **Edge Add-ons** and **Firefox AMO** is documented in [docs/RELEASING.md](docs/RELEASING.md). A Chrome Web Store listing is a possible later addition, not part of the current workflow.
 
 The privacy policy lives in [PRIVACY.md](PRIVACY.md) and is served at <https://screamman-ssh.github.io/TouchTheGrass/privacy/>.
 
