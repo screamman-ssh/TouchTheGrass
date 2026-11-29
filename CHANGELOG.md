@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Doomscrolling is now the main idea: new installs default to scroll growth, the popup lists Scroll first (marked usual), and the website, README, store listing and popup copy drop the old “give your eyes a moment away from the screen” framing. Tagline: “Grass that grows while you doomscroll, so you know when to go touch the real thing.” The landing preview shows the scroll-distance readout next to the toolbox.
+- Doomscrolling is now the main idea: new installs default to scroll growth, the popup lists Scroll first (marked [Default]), and the website, README, store listing and popup copy drop the old “give your eyes a moment away from the screen” framing. Tagline: “Grass that grows while you doomscroll, so you know when to go touch the real thing.” The landing preview shows the scroll-distance readout next to the toolbox.
 - The seed reward card is smaller (compact icon, tighter padding, icon-only flower tiles). In choose mode a 15-second countdown runs while the tab is visible; if it runs out — or you hit Keep browsing — we pick a flower for you the same weighted-random way, show a short “+1 Daisy seed” card, and close. The dismiss control is a drawn × (the old character often rendered as an empty square).
 - The landing preview's browser chrome is a single empty tab shape (no window dots, favicon, title, close or address bar).
 - Grass, blades and flowers are laid out from a stored seed and world-x anchored to the left edge of the screen (10 CSS px per stored column), so every tab and reload shows the same meadow. The overlay mounts at `document_start` and draws the first frame from cached storage with no fade-in.

@@ -773,14 +773,9 @@ body.page > .site-foot {
 .seg .rec {
   margin-left: 4px;
   font: 800 9px var(--font-body);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   color: var(--ink-3);
   font-style: normal;
-}
-:lang(th) .seg .rec {
-  text-transform: none;
-  letter-spacing: 0;
 }
 .scroll-cmp {
   margin: 0 3px 6px;
