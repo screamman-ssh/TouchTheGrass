@@ -13,7 +13,7 @@ import {
   openTimeFromGap,
   pullPatch,
 } from './growth';
-import { defaultState, tick } from './state';
+import { defaultState, reduce, tick } from './state';
 
 describe('growth', () => {
   it('grows linearly to full cover in growthMinutesToFull of open time', () => {
@@ -31,6 +31,7 @@ describe('growth', () => {
   it('freezes grass while the browser is closed and resumes from the same height', () => {
     const t0 = new Date(2026, 10, 28, 9, 0).getTime();
     let s = defaultState(t0);
+    s = reduce(s, { type: 'updateSettings', patch: { growthMode: 'screentime' } }, t0);
     for (let i = 1; i <= 20; i++) s = tick(s, t0 + i * 30_000); // 10 minutes open
     const before = coverage(s.grassState.columns);
     expect(before).toBeCloseTo(10 / 40);

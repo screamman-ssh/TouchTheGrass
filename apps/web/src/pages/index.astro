@@ -7,7 +7,7 @@ const base = import.meta.env.BASE_URL;
 const listed = listedStores();
 ---
 
-<Base title="TouchTheGrass — Take a break. Touch the grass." active="home">
+<Base title="TouchTheGrass — Grass that grows while you doomscroll" active="home">
   <section class="hero">
     <Px name="cloud" s={4} class="cloud" style="left:48%;top:34px" />
     <Px name="cloud" s={3} class="cloud" style="left:60px;top:28%;opacity:.8" />
@@ -33,6 +33,7 @@ const listed = listedStores();
             </div>
             <canvas id="demoG" aria-hidden="true"></canvas>
             <Px name="toolbox" set="tool" s={6} class="demo-box" />
+            <div class="demo-odo" aria-hidden="true">86 m</div>
           </div>
         </div>
       </div>
@@ -339,6 +340,25 @@ const listed = listedStores();
     bottom: 8px;
     opacity: 0.8;
     z-index: 2;
+  }
+  .demo-odo {
+    position: absolute;
+    left: 78px;
+    bottom: 14px;
+    z-index: 2;
+    font:
+      700 11px/1 'Pixelify Sans',
+      var(--font-display),
+      sans-serif;
+    letter-spacing: 0.02em;
+    color: var(--ink, #1c2a1a);
+    background: var(--paper, #f6f1e4);
+    border: 2px solid var(--ink, #1c2a1a);
+    box-shadow: 2px 2px 0 rgba(10, 40, 20, 0.35);
+    padding: 3px 5px 2px;
+    white-space: nowrap;
+    pointer-events: none;
+    image-rendering: pixelated;
   }
 
   .scroll-hint {

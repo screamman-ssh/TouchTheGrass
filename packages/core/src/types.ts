@@ -8,9 +8,9 @@ export type WindSpeed = (typeof WIND_SPEEDS)[number];
 export const DEFAULT_WIND: WindSpeed = 'gentle';
 
 /** What drives grass growth. */
-export const GROWTH_MODES = ['screentime', 'scrolling', 'paused'] as const;
+export const GROWTH_MODES = ['scrolling', 'screentime', 'paused'] as const;
 export type GrowthMode = (typeof GROWTH_MODES)[number];
-export const DEFAULT_GROWTH_MODE: GrowthMode = 'screentime';
+export const DEFAULT_GROWTH_MODE: GrowthMode = 'scrolling';
 
 /** How a seed earned from a break is assigned a flower kind. */
 export const SEED_PICKS = ['random', 'choose'] as const;
@@ -36,6 +36,8 @@ export interface Settings {
   toolboxX: number;
   /** Ignored at rest (the crate always settles on the grass). Kept so a mid-drag persist is harmless. */
   toolboxY: number;
+  /** Show today's scroll-distance readout on the on-page toolbox. Popup always shows today + total. */
+  showScrollDistance: boolean;
 }
 
 export interface GrassState {
@@ -75,6 +77,8 @@ export interface DailyStats {
   seedsEarned: number;
   mowSeconds: number;
   pullCount: number;
+  /** CSS pixels scrolled today (absolute, all tabs). */
+  scrollPx: number;
 }
 
 export interface Meta {
@@ -97,6 +101,8 @@ export interface Meta {
   lastClaimedKind: FlowerKind | null;
   /** Epoch ms of that award; 0 if none / dismissed. */
   lastClaimedAt: number;
+  /** Lifetime CSS pixels scrolled (survives daily-stat pruning). */
+  scrollPxTotal: number;
 }
 
 export interface TtgState {

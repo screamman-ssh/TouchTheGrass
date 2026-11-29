@@ -96,6 +96,16 @@
           onchange={(on) => set({ overlayEnabled: on })}
         />
       </div>
+      <div class="setrow">
+        <span class="l">{t('set.showDistanceHint')}</span>
+        <Toggle
+          on={s.showScrollDistance}
+          label={t('set.showDistance')}
+          onText={t('on')}
+          offText={t('off')}
+          onchange={(on) => set({ showScrollDistance: on })}
+        />
+      </div>
     </section>
 
     <section class="card pxb">

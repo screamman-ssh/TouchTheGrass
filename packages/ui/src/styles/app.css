@@ -769,3 +769,15 @@ body.page {
 body.page > .site-foot {
   margin-top: auto;
 }
+
+.seg .rec {
+  margin-left: 4px;
+  font: 800 9px var(--font-body);
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+  font-style: normal;
+}
+.scroll-cmp {
+  margin: 0 3px 6px;
+  font-weight: 700;
+}

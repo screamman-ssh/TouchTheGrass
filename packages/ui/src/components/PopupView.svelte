@@ -6,7 +6,10 @@
     coverage,
     coverageWord,
     dayKey,
+    formatScrollDistance,
     minutesToFullCover,
+    scrollComparisonKey,
+    todayScrollPx,
     totalSeeds,
     type Action,
     type GrowthMode,
@@ -37,6 +40,10 @@
     Math.ceil(minutesToFullCover(state.grassState.columns, state.settings.growthMinutesToFull)),
   );
   const today = $derived(state.statsDaily[dayKey(Date.now())]?.browserMinutes ?? 0);
+  const todayKey = $derived(dayKey(Date.now()));
+  const scrollToday = $derived(todayScrollPx(state.statsDaily, todayKey));
+  const scrollTotal = $derived(state.meta.scrollPxTotal ?? 0);
+  const scrollCmp = $derived(scrollComparisonKey(scrollToday));
   const seeds = $derived(totalSeeds(state.garden));
   const nextRem = $derived(
     Math.max(0, Math.ceil(state.settings.reminderMinutes - state.meta.reminderOpenMs / MINUTE)),
@@ -157,7 +164,7 @@
           aria-pressed={state.settings.growthMode === mode}
           onclick={() => dispatch({ type: 'updateSettings', patch: { growthMode: mode } })}
         >
-          {t(modeKeys[mode])}
+          {t(modeKeys[mode])}{#if mode === 'scrolling'}<i class="rec">{t('pop.recommended')}</i>{/if}
         </button>
       {/each}
     </div>
@@ -172,6 +179,19 @@
         <span class="v">{seeds} <small>{t('pop.of', { n: MAX_SEEDS })}</small></span>
       </div>
     </div>
+    <div class="tiles">
+      <div class="tile pxb">
+        <span class="k">{t('pop.scrollToday')}</span>
+        <span class="v">{formatScrollDistance(scrollToday, state.settings.locale)}</span>
+      </div>
+      <div class="tile pxb">
+        <span class="k">{t('pop.scrollTotal')}</span>
+        <span class="v">{formatScrollDistance(scrollTotal, state.settings.locale)}</span>
+      </div>
+    </div>
+    {#if scrollCmp}
+      <div class="xs muted scroll-cmp">{t(scrollCmp)}</div>
+    {/if}
 
     <div class="remline" class:due={state.meta.reminderDue}>
       <span class="sq"></span>

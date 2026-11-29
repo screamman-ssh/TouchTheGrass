@@ -3,7 +3,7 @@ import { daysBetween, lastDays } from './dates';
 import type { DailyStats } from './types';
 
 export function emptyDay(date: string): DailyStats {
-  return { date, browserMinutes: 0, breaks: 0, seedsEarned: 0, mowSeconds: 0, pullCount: 0 };
+  return { date, browserMinutes: 0, breaks: 0, seedsEarned: 0, mowSeconds: 0, pullCount: 0, scrollPx: 0 };
 }
 
 export function bumpDay(
@@ -13,7 +13,9 @@ export function bumpDay(
 ): Record<string, DailyStats> {
   const cur = stats[date] ?? emptyDay(date);
   const next = { ...cur };
-  for (const [k, v] of Object.entries(patch) as [keyof Omit<DailyStats, 'date'>, number][]) next[k] += v;
+  for (const [k, v] of Object.entries(patch) as [keyof Omit<DailyStats, 'date'>, number][]) {
+    next[k] = (next[k] ?? 0) + v;
+  }
   return { ...stats, [date]: next };
 }
 

@@ -5,7 +5,7 @@ const en = {
   'hero.h1a': 'Take a break.',
   'hero.h1b': 'Touch the grass.',
   'hero.lead':
-    'A tiny pixel meadow grows over your browser the longer you stay. Mow it, pull it, plant flowers — and give your eyes a moment away from the screen.',
+    'Grass that grows while you doomscroll, so you know when to go touch the real thing. Mow it, pull it, plant flowers.',
   'hero.chrome': 'Chrome &amp; Edge (.zip)',
   'hero.firefox': 'Firefox (.zip)',
   'hero.ver': 'sideload from GitHub Releases · Edge and Firefox stores coming · works offline',
@@ -37,7 +37,7 @@ const en = {
   't3.p': 'The grass is a nudge. You can always click through.',
   'how.h': 'How it works',
   'how.1':
-    '<b>The grass grows</b> while your browser is open, at the speed you choose. It freezes while the browser is closed.',
+    '<b>The grass grows as you doomscroll</b> by default. Switch to screen time if you prefer it to grow while the browser is open, or pause it. A small readout on the toolbox shows how far you have scrolled today (it resets at midnight).',
   'how.2':
     '<b>Open the tiny toolbox</b> at the bottom-left: snip with the scissors, yank with the hand, water with the can.',
   'how.3':
@@ -48,8 +48,7 @@ type Key = keyof typeof en;
 const th: Record<Key, string> = {
   'hero.h1a': 'พักสักหน่อย',
   'hero.h1b': 'ไปสัมผัสหญ้ากัน',
-  'hero.lead':
-    'ทุ่งหญ้าพิกเซลเล็ก ๆ จะค่อย ๆ งอกบนเบราว์เซอร์ยิ่งคุณอยู่นาน ตัดหญ้า ถอนหญ้า ปลูกดอกไม้ — แล้วให้สายตาได้พักจากหน้าจอสักครู่',
+  'hero.lead': 'หญ้าที่งอกตอนคุณเลื่อนเพจไม่หยุด ให้รู้ว่าถึงเวลาออกไปสัมผัสหญ้าจริงแล้ว ตัด ถอน ปลูกดอกได้',
   'hero.chrome': 'Chrome และ Edge (.zip)',
   'hero.firefox': 'Firefox (.zip)',
   'hero.ver': 'ติดตั้งจาก GitHub Releases · สโตร์ Edge และ Firefox กำลังจะมา · ใช้งานออฟไลน์ได้',
@@ -79,7 +78,8 @@ const th: Record<Key, string> = {
   't3.h': 'ไม่ล็อกเบราว์เซอร์',
   't3.p': 'หญ้าเป็นแค่การเตือนเบา ๆ คุณคลิกทะลุได้เสมอ',
   'how.h': 'ใช้งานอย่างไร',
-  'how.1': '<b>หญ้าจะงอก</b>ระหว่างที่เปิดเบราว์เซอร์ ด้วยความเร็วที่คุณเลือก และหยุดโตเมื่อปิดเบราว์เซอร์',
+  'how.1':
+    '<b>หญ้างอกตามการเลื่อนเพจ</b>เป็นค่าเริ่มต้น สลับเป็นเวลาหน้าจอถ้าอยากให้โตตอนเปิดเบราว์เซอร์ หรือหยุดการเติบโตได้ กล่องเครื่องมือมีตัวนับระยะที่เลื่อนวันนี้ (รีเซ็ตตอนเที่ยงคืน)',
   'how.2': '<b>เปิดกล่องเครื่องมือเล็ก ๆ</b> ที่มุมล่างซ้าย: ตัดด้วยกรรไกร ถอนด้วยมือ รดน้ำด้วยบัวรดน้ำ',
   'how.3': '<b>พักจริงได้เมล็ด</b> เลือกดอกไม้ ปลูกบนแนวดิน แล้วรดน้ำวันละครั้ง',
   'foot.priv': 'ความเป็นส่วนตัว: ทุกอย่างอยู่ในเบราว์เซอร์ของคุณ',
