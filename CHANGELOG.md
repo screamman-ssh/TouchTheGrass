@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The user-facing name is now **Touch The Grass**. The repository, package names, website path and file names are unchanged.
+
 ## [0.2.0] - 2026-11-29
 
 Grass that grows while you doomscroll, so you know when to go touch the real thing.

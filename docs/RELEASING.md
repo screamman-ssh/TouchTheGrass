@@ -1,4 +1,4 @@
-# Releasing TouchTheGrass
+# Releasing Touch The Grass
 
 Versioning uses **plain dotted numbers** (`X.Y.Z`) only. Browser stores reject pre-release suffixes (`-beta`, and so on). The single source of truth is the root `package.json` `version` field. `bun run release:version` copies it to every workspace package, including `apps/extension/package.json`, which WXT writes into the extension manifest.
 
@@ -115,7 +115,7 @@ Use this wording (or a close paraphrase) in each store’s “why do you need th
 Saves flower plots, grass height, settings and local screen-time stats on this device only (`chrome.storage.local`). Nothing is synced to a server.
 
 **alarms**  
-Fires about every 30 seconds so the grass can grow while the browser is open, even if no TouchTheGrass page is in the foreground. Gaps longer than three minutes are treated as the browser being closed, and growth pauses.
+Fires about every 30 seconds so the grass can grow while the browser is open, even if no Touch The Grass page is in the foreground. Gaps longer than three minutes are treated as the browser being closed, and growth pauses.
 
 **activeTab**  
 When you open the toolbar popup, the extension reads the address of that tab so it can show whether grass is on for this site and let you exclude it. The address never leaves the device.

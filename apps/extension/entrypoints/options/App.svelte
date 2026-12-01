@@ -28,7 +28,7 @@
   });
   $effect(() => {
     if (snap) document.documentElement.lang = snap.settings.locale;
-    document.title = `TouchTheGrass · ${t(`nav.${page}`)}`;
+    document.title = `Touch The Grass · ${t(`nav.${page}`)}`;
   });
 
   async function dispatch(a: Action) {
@@ -39,7 +39,7 @@
 <div class="page">
   <header class="app-header">
     <a class="brand" href={OFFICIAL_URL} target="_blank" rel="noopener"
-      ><Spr name="tuft" ui scale={2} />TouchTheGrass</a
+      ><Spr name="tuft" ui scale={2} />Touch The Grass</a
     >
     <nav>
       {#each ['stats', 'settings'] as const as p}

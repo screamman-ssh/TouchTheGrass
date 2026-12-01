@@ -1,6 +1,6 @@
 # Privacy policy
 
-**TouchTheGrass** is a browser extension and a static website. This policy describes what the extension and the site do with data. Last updated 29 November 2026.
+**Touch The Grass** is a browser extension and a static website. This policy describes what the extension and the site do with data. Last updated 29 November 2026.
 
 ## Short version
 
@@ -14,13 +14,13 @@ The extension keeps its data in the browser’s local extension storage (`chrome
 - Daily screen-time rollups (browser-open minutes, breaks, seeds earned) for a limited window (42 days)
 - Reminder state
 
-The official website ([TouchTheGrass on GitHub Pages](https://screamman-ssh.github.io/TouchTheGrass/)) does not have its own database. Stats and Settings pages on the site read that same local data from the extension on this device, through `window.postMessage`, and only on the official site origin. If the extension is not installed, those pages show an install prompt and store nothing about you.
+The official website ([Touch The Grass on GitHub Pages](https://screamman-ssh.github.io/TouchTheGrass/)) does not have its own database. Stats and Settings pages on the site read that same local data from the extension on this device, through `window.postMessage`, and only on the official site origin. If the extension is not installed, those pages show an install prompt and store nothing about you.
 
 Uninstalling the extension removes this data from the browser.
 
 ## What is not collected
 
-TouchTheGrass does not:
+Touch The Grass does not:
 
 - Create or require an account
 - Sync data to a remote server, cloud backup, or other device
@@ -33,7 +33,7 @@ TouchTheGrass does not:
 These are the permissions declared in the extension manifest, and why they exist:
 
 - **storage** — to save your flowers, grass, settings and stats on this device.
-- **alarms** — to tick about every 30 seconds so the grass can grow while the browser is open, even if no TouchTheGrass page is in the foreground.
+- **alarms** — to tick about every 30 seconds so the grass can grow while the browser is open, even if no Touch The Grass page is in the foreground.
 - **activeTab** — so the toolbar popup can see the address of the tab you opened it from, and offer to pause grass on that site. The address is not sent off the device.
 - **Access to web pages** (the overlay content script may run on sites you visit, except ones you exclude) — only to draw the grass overlay and toolbox on the page. The extension does not scrape or upload page content. Fonts used by the overlay are bundled with the extension and listed as web-accessible resources.
 
@@ -45,7 +45,7 @@ Download links may point at [GitHub Releases](https://github.com/screamman-ssh/T
 
 ## Children
 
-TouchTheGrass does not knowingly collect personal information from anyone, including children.
+Touch The Grass does not knowingly collect personal information from anyone, including children.
 
 ## Changes
 
