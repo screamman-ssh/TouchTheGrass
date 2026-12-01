@@ -2,7 +2,7 @@ import type { FlowerKind } from './constants';
 import type { Locale } from './types';
 
 const en = {
-  appName: 'TouchTheGrass',
+  appName: 'Touch The Grass',
   // flower kinds
   'kind.poppy': 'Poppy',
   'kind.daisy': 'Daisy',
@@ -92,9 +92,9 @@ const en = {
   'pop.stats': 'Stats',
   'pop.settings': 'Settings',
   'pop.website': 'Website',
-  'pop.disable': 'Disable TouchTheGrass',
-  'pop.enable': 'Enable TouchTheGrass',
-  'pop.disabledTitle': 'TouchTheGrass is disabled',
+  'pop.disable': 'Disable Touch The Grass',
+  'pop.enable': 'Enable Touch The Grass',
+  'pop.disabledTitle': 'Touch The Grass is disabled',
   'pop.disabledBody':
     'No overlay, no time tracking, no reminders, and no seed earning. The time it is off is not counted. Re-enable to resume where you left off.',
   'scroll.cmpPitch': 'about a football pitch',
@@ -145,7 +145,7 @@ const en = {
   'set.modePaused': 'Paused',
   'set.seedPick': 'Reward seeds',
   'set.seedPickHint':
-    'When you earn a seed from a break, pick the flower yourself or let TouchTheGrass choose — kinds you have fewer of are a bit more likely. In choose mode you have 15 seconds; after that we pick for you.',
+    'When you earn a seed from a break, pick the flower yourself or let Touch The Grass choose — kinds you have fewer of are a bit more likely. In choose mode you have 15 seconds; after that we pick for you.',
   'set.seedPickRandom': 'Pick for me',
   'set.seedPickChoose': 'Let me choose',
   'set.grow': 'Grass growth',
@@ -181,7 +181,7 @@ const en = {
   'set.toolboxHint':
     'Drag the in-page toolbox anywhere on the page; it falls back onto the grass when you let go. Double-click it, or use Reset, to return it to the bottom-left.',
   'set.toolboxReset': 'Reset tool box position',
-  'set.disable': 'Disable TouchTheGrass',
+  'set.disable': 'Disable Touch The Grass',
   'set.disableHint':
     'Turn this off to stop the overlay, time tracking, reminders and seed earning on every page. The time it is off is not counted. Re-enable to resume where you left off.',
   'set.privacy': 'Privacy',
@@ -192,14 +192,14 @@ const en = {
   // missing extension
   'need.title': 'Install the extension to see your data',
   'need.body':
-    'Your flowers, stats, and settings live in the TouchTheGrass extension on this device. This page reads them locally — nothing is stored on a server.',
+    'Your flowers, stats, and settings live in the Touch The Grass extension on this device. This page reads them locally — nothing is stored on a server.',
   'need.cta': 'Install it',
 } as const;
 
 export type MsgKey = keyof typeof en;
 
 const th: Record<MsgKey, string> = {
-  appName: 'TouchTheGrass',
+  appName: 'Touch The Grass',
   'kind.poppy': 'ป๊อปปี้',
   'kind.daisy': 'เดซี',
   'kind.cornflower': 'คอร์นฟลาวเวอร์',
@@ -282,9 +282,9 @@ const th: Record<MsgKey, string> = {
   'pop.stats': 'สถิติ',
   'pop.settings': 'ตั้งค่า',
   'pop.website': 'เว็บไซต์',
-  'pop.disable': 'ปิด TouchTheGrass',
-  'pop.enable': 'เปิด TouchTheGrass',
-  'pop.disabledTitle': 'TouchTheGrass ถูกปิดอยู่',
+  'pop.disable': 'ปิด Touch The Grass',
+  'pop.enable': 'เปิด Touch The Grass',
+  'pop.disabledTitle': 'Touch The Grass ถูกปิดอยู่',
   'pop.disabledBody': 'ไม่แสดงหญ้า ไม่นับเวลา ไม่มีการเตือน และไม่ได้รับเมล็ด ช่วงที่ปิดจะไม่ถูกนับ เปิดใหม่เพื่อทำต่อจากเดิม',
   'scroll.cmpPitch': 'ประมาณหนึ่งสนามฟุตบอล',
   'scroll.cmpLap': 'ประมาณหนึ่งรอบลู่',
@@ -331,7 +331,7 @@ const th: Record<MsgKey, string> = {
   'set.modePaused': 'หยุด',
   'set.seedPick': 'เมล็ดรางวัล',
   'set.seedPickHint':
-    'เมื่อได้เมล็ดจากพักเบรก จะเลือกดอกเอง หรือให้ TouchTheGrass เลือกให้ — ชนิดที่คุณมีน้อยจะมีโอกาสมากขึ้นเล็กน้อย โหมดเลือกเองมีเวลา 15 วินาที หมดเวลาแล้วเราจะเลือกให้',
+    'เมื่อได้เมล็ดจากพักเบรก จะเลือกดอกเอง หรือให้ Touch The Grass เลือกให้ — ชนิดที่คุณมีน้อยจะมีโอกาสมากขึ้นเล็กน้อย โหมดเลือกเองมีเวลา 15 วินาที หมดเวลาแล้วเราจะเลือกให้',
   'set.seedPickRandom': 'เลือกให้ฉัน',
   'set.seedPickChoose': 'ให้ฉันเลือก',
   'set.grow': 'การเติบโตของหญ้า',
@@ -365,7 +365,7 @@ const th: Record<MsgKey, string> = {
   'set.toolbox': 'กล่องเครื่องมือ',
   'set.toolboxHint': 'ลากกล่องเครื่องมือไปที่ใดก็ได้บนหน้า ปล่อยแล้วมันจะตกลงบนหญ้า ดับเบิลคลิกหรือกดรีเซ็ตจะกลับไปที่มุมล่างซ้าย',
   'set.toolboxReset': 'รีเซ็ตตำแหน่งกล่องเครื่องมือ',
-  'set.disable': 'ปิด TouchTheGrass',
+  'set.disable': 'ปิด Touch The Grass',
   'set.disableHint':
     'ปิดเพื่อหยุดหญ้าบนหน้าเว็บ การนับเวลา การเตือน และการได้รับเมล็ดทุกเว็บไซต์ ช่วงที่ปิดจะไม่ถูกนับ เปิดใหม่เพื่อทำต่อจากเดิม',
   'set.privacy': 'ความเป็นส่วนตัว',
@@ -375,7 +375,7 @@ const th: Record<MsgKey, string> = {
   'set.resetConfirm': 'รีเซ็ตดอกไม้ หญ้า และสถิติหรือไม่? การตั้งค่าจะยังอยู่',
   'need.title': 'ติดตั้งส่วนขยายเพื่อดูข้อมูลของคุณ',
   'need.body':
-    'ดอกไม้ สถิติ และการตั้งค่าของคุณอยู่ในส่วนขยาย TouchTheGrass บนอุปกรณ์นี้ หน้านี้อ่านข้อมูลบนเครื่องเท่านั้น — ไม่มีอะไรเก็บไว้บนเซิร์ฟเวอร์',
+    'ดอกไม้ สถิติ และการตั้งค่าของคุณอยู่ในส่วนขยาย Touch The Grass บนอุปกรณ์นี้ หน้านี้อ่านข้อมูลบนเครื่องเท่านั้น — ไม่มีอะไรเก็บไว้บนเซิร์ฟเวอร์',
   'need.cta': 'ติดตั้ง',
 };
 

@@ -10,7 +10,7 @@ export default defineConfig({
   manifestVersion: 3,
   manifest: ({ browser }) => ({
     name: '__MSG_extName__',
-    short_name: 'TouchTheGrass',
+    short_name: 'Touch The Grass',
     description: '__MSG_extDescription__',
     default_locale: 'en',
     homepage_url: 'https://screamman-ssh.github.io/TouchTheGrass/',

@@ -1,4 +1,4 @@
-# TouchTheGrass
+# Touch The Grass
 
 A tiny pixel meadow grows along the bottom of every web page as you doomscroll, so you know when to go touch the real thing. Mow it with scissors, yank patches by hand, plant flowers on the dirt line. A small readout tracks how far you have scrolled today.
 

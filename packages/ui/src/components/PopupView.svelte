@@ -80,7 +80,7 @@
 <div class="popup" class:is-disabled={!enabled} lang={state.settings.locale}>
   <div class="top">
     <Spr name="tuft" ui scale={2} />
-    <span class="brand">TouchTheGrass</span>
+    <span class="brand">Touch The Grass</span>
     <button
       type="button"
       class="icon-btn power"
