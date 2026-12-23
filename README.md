@@ -83,19 +83,19 @@ Pin the extension, open any normal web page and start scrolling: the grass grows
 
 1. Push to `main`.
 2. In the GitHub repo open **Settings → Pages** and set **Source: GitHub Actions** (one time).
-3. The `Deploy website` workflow builds the site (and may still copy zips into `apps/web/public/downloads/` as a fallback). The landing page install buttons point at the **latest GitHub Release** assets.
+3. The `Deploy website` workflow builds the site (and may still copy zips into `apps/web/public/downloads/` as a fallback). The landing page Chrome button points at the [Chrome Web Store listing](https://chromewebstore.google.com/detail/touchthegrass/mhdmklglpfflgckmcjmhdpfmpklafhnm); the Edge and Firefox zip buttons point at the **latest GitHub Release** assets.
 
 The `CI` workflow runs lint, typecheck, tests and both builds on every push and PR, and uploads the Chrome and Firefox zips as artifacts.
 
 ## Releases and stores
 
-Tagged versions (`vX.Y.Z`) are cut with `bun run release:version` and published as GitHub Releases (Chrome zip for sideload, Firefox zip, and an AMO sources zip). Optional automatic submit to **Edge Add-ons** and **Firefox AMO** is documented in [docs/RELEASING.md](docs/RELEASING.md). A Chrome Web Store listing is a possible later addition, not part of the current workflow.
+Tagged versions (`vX.Y.Z`) are cut with `bun run release:version` and published as GitHub Releases (Chrome zip for sideload, Firefox zip, and an AMO sources zip). Optional automatic submit to **Edge Add-ons** and **Firefox AMO** is documented in [docs/RELEASING.md](docs/RELEASING.md). The extension is published on the [Chrome Web Store](https://chromewebstore.google.com/detail/touchthegrass/mhdmklglpfflgckmcjmhdpfmpklafhnm).
 
 The privacy policy lives in [PRIVACY.md](PRIVACY.md) and is served at <https://screamman-ssh.github.io/TouchTheGrass/privacy/>.
 
 ## Not in v1
 
-- Desktop app (Tauri), a Chrome Web Store listing, a keyboard-only care mode.
+- Desktop app (Tauri), a keyboard-only care mode.
 
 ## License
 
