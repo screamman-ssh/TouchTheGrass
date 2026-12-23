@@ -114,7 +114,7 @@
     <span class="d">{t('stats.week')}: {fmtMinutes(weekMinutes)}</span>
   </div>
   <div class="m pxb">
-    <span class="k"><Spr name="scissors" scale={1} />{t('stats.breaks')}</span>
+    <span class="k"><Spr name="scissors" size={16} />{t('stats.breaks')}</span>
     <span class="v">{today.breaks}</span>
     <span class="d">{t('stats.week')}: {week.reduce((s, d) => s + d.breaks, 0)}</span>
   </div>
@@ -137,8 +137,8 @@
 
 <div class="care-grid">
   <div class="c">
-    <Spr name="scissors" scale={2} /><span><b>{fmtMinutes(totals.mow / 60)}</b>{t('stats.cut')}</span>
+    <Spr name="scissors" scale={1} /><span><b>{fmtMinutes(totals.mow / 60)}</b>{t('stats.cut')}</span>
   </div>
-  <div class="c"><Spr name="hand" scale={2} /><span><b>{totals.pulls}</b>{t('stats.pulled')}</span></div>
+  <div class="c"><Spr name="hand" scale={1} /><span><b>{totals.pulls}</b>{t('stats.pulled')}</span></div>
   <div class="c"><Spr name="tuft" ui scale={2} /><span><b>{totals.breaks}</b>{t('stats.breaks')}</span></div>
 </div>

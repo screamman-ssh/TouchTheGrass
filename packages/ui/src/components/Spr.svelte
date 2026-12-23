@@ -6,18 +6,20 @@
     name: string;
     frame?: number;
     scale?: number;
+    size?: number;
     kind?: FlowerKind | null;
     /** UI icon / plant set instead of the tool set. */
     ui?: boolean;
     label?: string;
     style?: string;
   }
-  let { name, frame = 0, scale = 3, kind = null, ui = false, label, style = '' }: Props = $props();
+  let { name, frame = 0, scale = 3, size, kind = null, ui = false, label, style = '' }: Props = $props();
 
   const img = $derived.by(() => {
     if (typeof document === 'undefined') return null;
-    const cv = ui ? uiSprite(name, { scale, kind }) : toolSprite(name, frame, { scale, kind });
-    return { src: spriteDataURL(cv), w: cv.width, h: cv.height };
+    const sc = size ? 1 : scale;
+    const cv = ui ? uiSprite(name, { scale: sc, kind }) : toolSprite(name, frame, { scale: sc, kind });
+    return { src: spriteDataURL(cv), w: size ?? cv.width, h: size ?? cv.height };
   });
 </script>
 
