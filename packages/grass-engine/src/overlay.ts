@@ -78,9 +78,11 @@ function spr(name: string, frame = 0, scale = 3, kind: FlowerKind | null = null)
   }
   return hit;
 }
-function sprHTML(name: string, frame = 0, scale = 3, kind: FlowerKind | null = null) {
+function sprHTML(name: string, frame = 0, scale = 3, kind: FlowerKind | null = null, size?: number) {
   const s = spr(name, frame, scale, kind);
-  return `<img class="spr" alt="" draggable="false" src="${s.src}" width="${s.w}" height="${s.h}" style="image-rendering:pixelated">`;
+  const w = size ?? s.w;
+  const h = size ?? s.h;
+  return `<img class="spr" alt="" draggable="false" src="${s.src}" width="${w}" height="${h}" style="image-rendering:pixelated">`;
 }
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -259,7 +261,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     const tiles = tools
       .map(([id, s]) => {
         const on = id === tool && !(id === 'off' && seed);
-        return `<button type="button" class="tp-tile${on ? ' on' : ''}" aria-pressed="${on}" data-tool="${id}">${sprHTML(s, 0, 3)}<span>${esc(t(`tool.${id}`))}</span></button>`;
+        return `<button type="button" class="tp-tile${on ? ' on' : ''}" aria-pressed="${on}" data-tool="${id}">${sprHTML(s, 0, 1, null, 48)}<span>${esc(t(`tool.${id}`))}</span></button>`;
       })
       .join('');
     const seeds = FLOWER_KINDS.map((k) => {
@@ -284,7 +286,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     const icon =
       mode === 'plant'
         ? sprHTML('seed', 0, 3, state.meta.seed)
-        : sprHTML(mode === 'can' ? 'can' : mode, 0, 2);
+        : sprHTML(mode === 'can' ? 'can' : mode, 0, 1);
     hud.innerHTML = `${icon}<div><div class="mode">${esc(name)}</div><div class="sub">${esc(t(`hud.${mode as 'scissors'}`))}</div></div>
 <div class="meter" role="img" aria-label="${esc(t('rem.grass', { n: cov }))}"><i style="width:${cov}%"></i></div>
 <div class="ring" style="--p:${done ? 100 : pct}%" aria-label="${esc(t('hud.break'))} ${done ? 15 : Math.floor(ms / 1000)}/15 s"><b>${done ? '✓' : Math.max(0, 15 - Math.floor(ms / 1000))}</b></div>
@@ -402,7 +404,7 @@ ${extra}
       const cov = Math.round(coverage(state.grassState.columns) * 100);
       const mins = Math.round(state.meta.reminderOpenMs / MINUTE) || state.settings.reminderMinutes;
       nudge.innerHTML = `${closeBtn('dismiss')}
-<div class="row"><div class="art">${sprHTML('scissors', 0, 3)}</div><div><h3>${esc(t('rem.title'))}</h3><p>${esc(t('rem.body', { n: mins }))}</p></div></div>
+<div class="row"><div class="art">${sprHTML('scissors', 0, 1, null, 48)}</div><div><h3>${esc(t('rem.title'))}</h3><p>${esc(t('rem.body', { n: mins }))}</p></div></div>
 <div class="meter"><i style="width:${cov}%"></i></div><div class="xs muted" style="margin:0 3px;font-weight:800;display:flex;justify-content:space-between"><span>${esc(t('rem.grass', { n: cov }))}</span><span>${esc(t('rem.next', { n: state.settings.reminderMinutes }))}</span></div>
 <div class="actions"><button type="button" class="btn sm" data-act="open">${esc(t('rem.open'))}</button><button type="button" class="btn sm secondary" data-act="snooze">${esc(t('rem.snooze'))}</button></div>`;
       return;
@@ -410,12 +412,16 @@ ${extra}
     nudge.hidden = true;
     nudge.innerHTML = '';
   }
+  function cursorScale(name: string): number {
+    return (TOOL_META[name]?.w ?? 16) >= 32 ? 1 : CURSOR_SCALE;
+  }
   function cursorFrame(name: string, frame: number, kind: FlowerKind | null = null) {
     const meta = TOOL_META[name];
     const hs = meta?.hotspot ?? [0, 0];
-    cursor.innerHTML = sprHTML(name, frame, CURSOR_SCALE, kind);
-    cursor.style.marginLeft = `${-hs[0] * CURSOR_SCALE}px`;
-    cursor.style.marginTop = `${-hs[1] * CURSOR_SCALE}px`;
+    const sc = cursorScale(name);
+    cursor.innerHTML = sprHTML(name, frame, sc, kind);
+    cursor.style.marginLeft = `${-hs[0] * sc}px`;
+    cursor.style.marginTop = `${-hs[1] * sc}px`;
   }
   function cursorSprite(): [string, FlowerKind | null] {
     if (mode === 'plant') return ['seed', state.meta.seed];

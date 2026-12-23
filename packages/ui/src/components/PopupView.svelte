@@ -219,7 +219,7 @@
           aria-pressed={state.meta.tool === tool.id}
           onclick={() => dispatch({ type: 'setTool', tool: tool.id })}
         >
-          <Spr name={tool.spr} scale={1} />{t(tool.key)}
+          <Spr name={tool.spr} scale={1} size={tool.spr === 'arrow' ? undefined : 16} />{t(tool.key)}
         </button>
       {/each}
     </div>
