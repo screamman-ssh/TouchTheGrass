@@ -83,7 +83,7 @@ Pin the extension, open any normal web page and start scrolling: the grass grows
 
 1. Push to `main`.
 2. In the GitHub repo open **Settings → Pages** and set **Source: GitHub Actions** (one time).
-3. The `Deploy website` workflow builds the site (and may still copy zips into `apps/web/public/downloads/` as a fallback). The landing page Chrome button points at the [Chrome Web Store listing](https://chromewebstore.google.com/detail/touchthegrass/mhdmklglpfflgckmcjmhdpfmpklafhnm); the Edge and Firefox zip buttons point at the **latest GitHub Release** assets.
+3. The `Deploy website` workflow builds the site (and may still copy zips into `apps/web/public/downloads/` as a fallback). The landing page Chrome and Edge buttons point at the [Chrome Web Store listing](https://chromewebstore.google.com/detail/touchthegrass/mhdmklglpfflgckmcjmhdpfmpklafhnm) (Edge can install from it after allowing extensions from other stores); the secondary Chrome & Edge (.zip) and Firefox (.zip) buttons point at the **latest GitHub Release** assets for manual sideload.
 
 The `CI` workflow runs lint, typecheck, tests and both builds on every push and PR, and uploads the Chrome and Firefox zips as artifacts.
 
