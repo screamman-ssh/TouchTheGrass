@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Px from '../components/Px.astro';
 import { s } from '../lib/site-i18n';
-import { DOWNLOADS, VERSION, stores, listedStores } from '../lib/release';
+import { CHROME_WEB_STORE, DOWNLOADS, VERSION, stores, listedStores } from '../lib/release';
 const base = import.meta.env.BASE_URL;
 const listed = listedStores();
 ---
@@ -52,7 +52,8 @@ const listed = listedStores();
     </div>
     <div class="install-cta">
       <div class="cta">
-        <a class="btn lg" href={DOWNLOADS.chromeZip}
+        <a class="btn lg store-btn" href={CHROME_WEB_STORE} data-i18n="store.chrome">{s('store.chrome')}</a>
+        <a class="btn lg secondary" href={DOWNLOADS.chromeZip}
           ><Px name="dl" s={2} /><span data-i18n-html="hero.chrome" set:html={s('hero.chrome')} /></a
         >
         <a class="btn lg secondary" href={DOWNLOADS.firefoxZip}
@@ -85,9 +86,8 @@ const listed = listedStores();
           <li><span data-i18n-html="inst.c2" set:html={s('inst.c2')} /></li>
           <li><span data-i18n-html="inst.c3" set:html={s('inst.c3')} /></li>
         </ol>
-        <a class="btn sm" href={DOWNLOADS.chromeZip}
-          ><Px name="dl" s={1} /><span data-i18n="inst.zip">{s('inst.zip')}</span></a
-        >
+        <a class="btn sm store-btn" href={CHROME_WEB_STORE} data-i18n="store.chrome">{s('store.chrome')}</a>
+        <p class="fnote" data-i18n-html="inst.cnote" set:html={s('inst.cnote')} />
       </div>
       <div class="bcard pxb">
         <h3><Px name="globeB" s={3} />Edge</h3>

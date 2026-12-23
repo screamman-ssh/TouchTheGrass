@@ -41,7 +41,7 @@ These are the permissions declared in the extension manifest, and why they exist
 
 The project site is a static site hosted on GitHub Pages. GitHub may record ordinary web-server logs (such as IP addresses) as part of hosting; that is outside this extension’s control and is described in [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). The site itself does not add tracking scripts.
 
-Download links may point at [GitHub Releases](https://github.com/screamman-ssh/TouchTheGrass/releases) for the extension zip files.
+Install links point at the [Chrome Web Store](https://chromewebstore.google.com/detail/touchthegrass/mhdmklglpfflgckmcjmhdpfmpklafhnm) or at [GitHub Releases](https://github.com/screamman-ssh/TouchTheGrass/releases) for the extension zip files.
 
 ## Children
 

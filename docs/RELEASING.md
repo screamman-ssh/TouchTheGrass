@@ -59,11 +59,11 @@ The GitHub Pages workflow can still copy zips into `apps/web/public/downloads/` 
 
 ## Store listings
 
-**For now, publish only to Edge Add-ons and Firefox AMO** (both free). Keep attaching the Chrome-compatible zip to the GitHub Release for manual sideload in Chrome or Edge. A Chrome Web Store listing can be added later (it needs a one-time $5 developer fee and a different set of API secrets); do not add those secrets or a Chrome submit step until then.
+**Chrome:** the extension is published on the [Chrome Web Store](https://chromewebstore.google.com/detail/touchthegrass/mhdmklglpfflgckmcjmhdpfmpklafhnm); new versions are uploaded there by hand for now. **Edge Add-ons and Firefox AMO** (both free) can be submitted automatically when their secrets are set. Keep attaching the Chrome-compatible zip to the GitHub Release for manual sideload in Chrome or Edge.
 
 The first listing on each store is usually created by hand in the developer dashboard (you need a product / add-on ID before CI can upload updates). After that, a tagged release can submit the next version automatically.
 
-Set Edge / Firefox listing URLs in [`apps/web/src/lib/release.ts`](../apps/web/src/lib/release.ts) to reveal the store badges on the landing page. Leave the `url` fields empty to keep the badges hidden.
+The Chrome buttons on the landing page use `CHROME_WEB_STORE` in [`apps/web/src/lib/release.ts`](../apps/web/src/lib/release.ts). Set the Edge / Firefox listing URLs in the same file to reveal their store badges. Leave those `url` fields empty to keep the badges hidden.
 
 Privacy policy URL for every listing:
 
@@ -97,15 +97,15 @@ Privacy policy URL for every listing:
 4. Create an API key at [AMO API credentials](https://addons.mozilla.org/developers/addon/api/key/) and add repository secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (the same pair the Pages workflow can use to sign an unlisted build).
 5. Later tags will run `wxt submit` to the **listed** channel when both secrets are present.
 
-### Chrome Web Store (later, not set up)
+### Chrome Web Store
 
-Optional future work, not part of the current release workflow:
+The listing is live at <https://chromewebstore.google.com/detail/touchthegrass/mhdmklglpfflgckmcjmhdpfmpklafhnm>. Uploading new versions from CI is optional future work, not part of the current release workflow:
 
-- A [Chrome Web Store](https://chrome.google.com/webstore/devconsole) developer account with a **one-time $5** registration fee
+- The [Chrome Web Store](https://chrome.google.com/webstore/devconsole) developer account (one-time $5 registration fee)
 - The same 128 icon, 1280×800 screenshots, 440×280 promo tile, and privacy policy URL
 - Same permission justifications
 - API secrets (`CHROME_EXTENSION_ID`, `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN`) and a `wxt submit --chrome-zip` step, if you add them later
-- Until then, Chrome users sideload `touchthegrass-chrome.zip` from the GitHub Release (Developer mode → Load unpacked)
+- Until then, upload each new `touchthegrass-chrome.zip` in the developer dashboard. Chrome users can also sideload it from the GitHub Release (Developer mode → Load unpacked)
 
 ## Permission justifications
 
