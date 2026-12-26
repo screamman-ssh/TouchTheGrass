@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { defaultState, reduce, type Action, type Tool, type TtgState } from '@ttg/core';
+import { defaultState, reduce, type Action, type Tool, type ToolSize, type TtgState } from '@ttg/core';
 import { parseHTML } from 'linkedom';
-import { mountOverlay, type OverlayController } from './overlay';
+import { cursorHotspotOffset, cursorScaleFor, mountOverlay, type OverlayController } from './overlay';
 
 type DomWindow = Window & typeof globalThis;
 
@@ -233,5 +233,46 @@ describe('storage sync of meta.tool', () => {
     m.ov.update(echo);
     expect(m.cursor.hidden).toBe(true);
     expect(m.stored().meta.tool).toBe('off');
+  });
+});
+
+describe('tool size', () => {
+  const img = (cursor: HTMLElement) => cursor.querySelector('img') as HTMLImageElement;
+
+  it('scales every tool cursor by whole pixels and keeps the hotspot on the pointer', () => {
+    const expected = { small: 32, medium: 64, large: 96, xl: 128 };
+    for (const [size, px] of Object.entries(expected) as [ToolSize, number][]) {
+      for (const [tool, hotspot] of [
+        ['scissors', [23, 5]],
+        ['hand', [12, 18]],
+        ['can', [4, 9]],
+      ] as [Tool, [number, number]][]) {
+        expect(cursorScaleFor(tool, size) * 32).toBe(px);
+        const k = px / 32;
+        expect(cursorHotspotOffset(tool, size)).toEqual([-hotspot[0] * k, -hotspot[1] * k]);
+      }
+    }
+    expect(cursorScaleFor('seed', 'small') * 8).toBe(16);
+    expect(cursorScaleFor('seed', 'medium') * 8).toBe(32);
+  });
+
+  it('draws the default cursor at 64 px', () => {
+    const { cursor } = mount('scissors');
+    expect(img(cursor).getAttribute('width')).toBe('64');
+    expect(cursor.style.marginLeft).toBe('-46px');
+    expect(cursor.style.marginTop).toBe('-10px');
+  });
+
+  it('resizes the active cursor when the size changes in storage', () => {
+    const { ov, cursor } = mount('hand');
+    const base = stateWith('hand');
+    ov.update({ ...base, settings: { ...base.settings, toolSize: 'xl' } });
+    expect(img(cursor).getAttribute('width')).toBe('128');
+    expect(cursor.style.marginLeft).toBe('-48px');
+    expect(cursor.style.marginTop).toBe('-72px');
+    ov.update({ ...base, settings: { ...base.settings, toolSize: 'small' } });
+    expect(img(cursor).getAttribute('width')).toBe('32');
+    expect(cursor.style.marginLeft).toBe('-12px');
+    expect(cursor.style.marginTop).toBe('-18px');
   });
 });

@@ -39,15 +39,18 @@ import {
   DEFAULT_GROWTH_MODE,
   DEFAULT_SCROLL_GROWTH_SPEED,
   DEFAULT_SEED_PICK,
+  DEFAULT_TOOL_SIZE,
   DEFAULT_WIND,
   GROWTH_MODES,
   SCROLL_GROWTH_SPEEDS,
   SEED_PICKS,
+  TOOL_SIZES,
   WIND_SPEEDS,
   type GrowthMode,
   type ScrollGrowthSpeed,
   type Locale,
   type SeedPick,
+  type ToolSize,
   type Settings,
   type Tool,
   type TtgState,
@@ -75,6 +78,7 @@ export function defaultSettings(lang?: string): Settings {
     showScrollDistance: true,
     scrollGrowthSpeed: DEFAULT_SCROLL_GROWTH_SPEED,
     scrollMetersToFull: DEFAULT_SCROLL_METERS_TO_FULL,
+    toolSize: DEFAULT_TOOL_SIZE,
   };
 }
 
@@ -415,6 +419,9 @@ export function sanitizeSettings(x: Settings, prev?: Settings): Settings {
       ? (x.scrollGrowthSpeed as ScrollGrowthSpeed)
       : DEFAULT_SCROLL_GROWTH_SPEED,
     scrollMetersToFull: sanitizeScrollMetersToFull(x.scrollMetersToFull, prev?.scrollMetersToFull),
+    toolSize: (TOOL_SIZES as readonly string[]).includes(x.toolSize)
+      ? (x.toolSize as ToolSize)
+      : DEFAULT_TOOL_SIZE,
   };
 }
 
