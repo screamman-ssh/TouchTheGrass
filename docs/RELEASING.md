@@ -63,7 +63,7 @@ The GitHub Pages workflow can still copy zips into `apps/web/public/downloads/` 
 
 The first listing on each store is usually created by hand in the developer dashboard (you need a product / add-on ID before CI can upload updates). After that, a tagged release can submit the next version automatically.
 
-The Chrome buttons on the landing page use `CHROME_WEB_STORE` in [`apps/web/src/lib/release.ts`](../apps/web/src/lib/release.ts). Set the Edge / Firefox listing URLs in the same file to reveal their store badges. Leave those `url` fields empty to keep the badges hidden.
+The Chrome and Edge buttons on the landing page use `CHROME_WEB_STORE` in [`apps/web/src/lib/release.ts`](../apps/web/src/lib/release.ts). Set the Edge / Firefox listing URLs in the same file to reveal their store badges. Leave those `url` fields empty to keep the badges hidden.
 
 Privacy policy URL for every listing:
 

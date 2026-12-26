@@ -52,7 +52,9 @@ const listed = listedStores();
     </div>
     <div class="install-cta">
       <div class="cta">
-        <a class="btn lg store-btn" href={CHROME_WEB_STORE} data-i18n="store.chrome">{s('store.chrome')}</a>
+        <a class="btn lg store-btn" href={CHROME_WEB_STORE} data-i18n="store.chromeEdge"
+          >{s('store.chromeEdge')}</a
+        >
         <a class="btn lg secondary" href={DOWNLOADS.chromeZip}
           ><Px name="dl" s={2} /><span data-i18n-html="hero.chrome" set:html={s('hero.chrome')} /></a
         >
@@ -96,9 +98,8 @@ const listed = listedStores();
           <li><span data-i18n-html="inst.e2" set:html={s('inst.e2')} /></li>
           <li><span data-i18n-html="inst.e3" set:html={s('inst.e3')} /></li>
         </ol>
-        <a class="btn sm" href={DOWNLOADS.chromeZip}
-          ><Px name="dl" s={1} /><span data-i18n="inst.zip">{s('inst.zip')}</span></a
-        >
+        <a class="btn sm store-btn" href={CHROME_WEB_STORE} data-i18n="store.addEdge">{s('store.addEdge')}</a>
+        <p class="fnote" data-i18n-html="inst.enote" set:html={s('inst.enote')} />
       </div>
       <div class="bcard pxb">
         <h3><Px name="globeO" s={3} />Firefox</h3>
