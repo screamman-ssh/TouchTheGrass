@@ -25,19 +25,36 @@ beforeAll(async () => {
   g.cancelAnimationFrame = (id: number) => clearTimeout(id);
 
   const proto = Object.getPrototypeOf(doc.createElement('canvas')) as HTMLCanvasElement;
-  proto.getContext = (() => ({
-    imageSmoothingEnabled: false,
-    createImageData: (w: number, h: number) => ({
-      data: new Uint8ClampedArray(w * h * 4),
-      width: w,
-      height: h,
-    }),
-    putImageData() {},
-    fillRect() {},
-    clearRect() {},
-    drawImage() {},
-  })) as unknown as HTMLCanvasElement['getContext'];
-  proto.toDataURL = () => 'data:image/png;base64,';
+  // Record each canvas's drawn pixels so toDataURL can tell sprite frames apart.
+  const drawn = new WeakMap<HTMLCanvasElement, string[]>();
+  proto.getContext = function (this: HTMLCanvasElement) {
+    const ops: string[] = [];
+    drawn.set(this, ops);
+    let fill = '';
+    return {
+      imageSmoothingEnabled: false,
+      createImageData: (w: number, h: number) => ({
+        data: new Uint8ClampedArray(w * h * 4),
+        width: w,
+        height: h,
+      }),
+      putImageData() {},
+      get fillStyle() {
+        return fill;
+      },
+      set fillStyle(v: string) {
+        fill = v;
+      },
+      fillRect(x: number, y: number) {
+        ops.push(`${fill}@${x},${y}`);
+      },
+      clearRect() {},
+      drawImage() {},
+    };
+  } as unknown as HTMLCanvasElement['getContext'];
+  proto.toDataURL = function (this: HTMLCanvasElement) {
+    return 'data:image/png;base64,' + btoa((drawn.get(this) ?? []).join(';'));
+  };
 });
 
 const mounted: OverlayController[] = [];
@@ -53,13 +70,13 @@ function stateWith(tool: Tool): TtgState {
   return s;
 }
 
-function mount(tool: Tool, mirror = false) {
+function mount(tool: Tool, mirror = false, reducedMotion = true) {
   let stored = stateWith(tool);
   const actions: Action[] = [];
   const ov = mountOverlay({
     css: '',
     state: stored,
-    reducedMotion: true,
+    reducedMotion,
     openShadow: true,
     onAction: (a) => {
       actions.push(a);
