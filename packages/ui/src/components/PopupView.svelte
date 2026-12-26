@@ -10,10 +10,12 @@
     minutesToFullCover,
     scrollComparisonKey,
     todayScrollPx,
+    TOOL_SIZES,
     totalSeeds,
     type Action,
     type GrowthMode,
     type Tool,
+    type ToolSize,
     type Translate,
     type TtgState,
   } from '@ttg/core';
@@ -59,6 +61,15 @@
     { id: 'hand', spr: 'hand', key: 'tool.hand' },
     { id: 'can', spr: 'can', key: 'tool.canShort' },
   ];
+  const toolSizeKeys: Record<
+    ToolSize,
+    'toolSize.small' | 'toolSize.medium' | 'toolSize.large' | 'toolSize.xl'
+  > = {
+    small: 'toolSize.small',
+    medium: 'toolSize.medium',
+    large: 'toolSize.large',
+    xl: 'toolSize.xl',
+  };
   const enabled = $derived(state.settings.extensionEnabled);
   const setEnabled = (on: boolean) => dispatch({ type: 'updateSettings', patch: { extensionEnabled: on } });
   const modeKeys: Record<GrowthMode, 'pop.modeScreen' | 'pop.modeScroll' | 'pop.modePaused'> = {
@@ -221,6 +232,18 @@
         >
           <Spr name={tool.spr} scale={1} size={tool.spr === 'arrow' ? undefined : 16} />{t(tool.key)}
         </button>
+      {/each}
+    </div>
+    <div class="sec"><span>{t('pop.toolSize')}</span></div>
+    <div class="seg" role="group" aria-label={t('pop.toolSize')}>
+      {#each TOOL_SIZES as size}
+        <button
+          type="button"
+          class:on={state.settings.toolSize === size}
+          aria-pressed={state.settings.toolSize === size}
+          onclick={() => dispatch({ type: 'updateSettings', patch: { toolSize: size } })}
+          >{t(toolSizeKeys[size])}</button
+        >
       {/each}
     </div>
 

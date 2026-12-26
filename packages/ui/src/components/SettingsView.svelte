@@ -3,11 +3,13 @@
     GROWTH_MODES,
     normalizeHost,
     SEED_PICKS,
+    TOOL_SIZES,
     WIND_SPEEDS,
     type Action,
     type Settings,
     type Translate,
     type TtgState,
+    type ToolSize,
     type WindSpeed,
   } from '@ttg/core';
   import Spr from './Spr.svelte';
@@ -39,6 +41,15 @@
     calm: 'set.windCalm',
     gentle: 'set.windGentle',
     breezy: 'set.windBreezy',
+  };
+  const toolSizeKeys: Record<
+    ToolSize,
+    'toolSize.small' | 'toolSize.medium' | 'toolSize.large' | 'toolSize.xl'
+  > = {
+    small: 'toolSize.small',
+    medium: 'toolSize.medium',
+    large: 'toolSize.large',
+    xl: 'toolSize.xl',
   };
   const fill = (v: number, lo: number, hi: number) => `${((v - lo) / (hi - lo)) * 100}%`;
   // knee-high ≈ 50% coverage
@@ -106,6 +117,22 @@
           offText={t('off')}
           onchange={(on) => set({ showScrollDistance: on })}
         />
+      </div>
+    </section>
+
+    <section class="card pxb">
+      <h2>{t('pop.toolSize')}</h2>
+      <div class="setrow">
+        <div class="seg" role="group" aria-label={t('pop.toolSize')}>
+          {#each TOOL_SIZES as size}
+            <button
+              type="button"
+              class:on={s.toolSize === size}
+              aria-pressed={s.toolSize === size}
+              onclick={() => set({ toolSize: size })}>{t(toolSizeKeys[size])}</button
+            >
+          {/each}
+        </div>
       </div>
     </section>
 

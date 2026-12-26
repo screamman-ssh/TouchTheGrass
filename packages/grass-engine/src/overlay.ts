@@ -37,6 +37,7 @@ import {
   type Action,
   type FlowerKind,
   type Tool,
+  type ToolSize,
   type TtgState,
   type VisibleCountdown,
 } from '@ttg/core';
@@ -67,6 +68,21 @@ export interface OverlayController {
 }
 
 const CURSOR_SCALE = 2;
+/** Whole-pixel multiplier per tool size, so 32x32 pixel art stays crisp. */
+const TOOL_SIZE_SCALE: Record<ToolSize, number> = { small: 1, medium: 2, large: 3, xl: 4 };
+
+/** Pixel scale of a cursor sprite: its base scale times the chosen tool size. */
+export function cursorScaleFor(name: string, size: ToolSize): number {
+  const base = (TOOL_META[name]?.w ?? 16) >= 32 ? 1 : CURSOR_SCALE;
+  return base * (TOOL_SIZE_SCALE[size] ?? TOOL_SIZE_SCALE.medium);
+}
+
+/** Cursor margin that puts the sprite hotspot on the pointer. */
+export function cursorHotspotOffset(name: string, size: ToolSize): [number, number] {
+  const hs = TOOL_META[name]?.hotspot ?? [0, 0];
+  const sc = cursorScaleFor(name, size);
+  return [-hs[0] * sc, -hs[1] * sc];
+}
 const urlCache = new Map<string, { src: string; w: number; h: number }>();
 function spr(name: string, frame = 0, scale = 3, kind: FlowerKind | null = null) {
   const key = `${name}:${frame}:${scale}:${kind}`;
@@ -412,16 +428,14 @@ ${extra}
     nudge.hidden = true;
     nudge.innerHTML = '';
   }
-  function cursorScale(name: string): number {
-    return (TOOL_META[name]?.w ?? 16) >= 32 ? 1 : CURSOR_SCALE;
-  }
+  let shownCursor: [string, number, FlowerKind | null] | null = null;
   function cursorFrame(name: string, frame: number, kind: FlowerKind | null = null) {
-    const meta = TOOL_META[name];
-    const hs = meta?.hotspot ?? [0, 0];
-    const sc = cursorScale(name);
-    cursor.innerHTML = sprHTML(name, frame, sc, kind);
-    cursor.style.marginLeft = `${-hs[0] * sc}px`;
-    cursor.style.marginTop = `${-hs[1] * sc}px`;
+    shownCursor = [name, frame, kind];
+    const size = state.settings.toolSize;
+    const [mx, my] = cursorHotspotOffset(name, size);
+    cursor.innerHTML = sprHTML(name, frame, cursorScaleFor(name, size), kind);
+    cursor.style.marginLeft = `${mx}px`;
+    cursor.style.marginTop = `${my}px`;
   }
   function cursorSprite(): [string, FlowerKind | null] {
     if (mode === 'plant') return ['seed', state.meta.seed];
@@ -459,10 +473,13 @@ ${extra}
     odo.hidden = false;
     odo.textContent = formatScrollDistance(px, state.settings.locale);
   }
-  function renderAll() {
+  function renderAll(prevSize?: ToolSize) {
     rootEl.lang = state.settings.locale;
     rootEl.classList.toggle('paused', !state.settings.overlayEnabled);
     applyMode();
+    if (prevSize !== undefined && prevSize !== state.settings.toolSize && mode !== 'browse' && shownCursor) {
+      cursorFrame(...shownCursor);
+    }
     renderBox();
     renderPop();
     renderHud();
@@ -910,7 +927,7 @@ ${extra}
       else if (!prev.meta.reminderDue) reminderHidden = false;
       engine.setWind(next.settings.wind);
       engine.setPlots(overlayPlots(state));
-      renderAll();
+      renderAll(prev.settings.toolSize);
       if (!boxDragging && !fallRaf) applyDock();
     },
     openToolbox() {
