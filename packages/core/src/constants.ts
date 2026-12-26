@@ -35,6 +35,8 @@ export const STATS_RETENTION_DAYS = 42;
 
 /** Browser-closed time needed to move a flower one stage forward. */
 export const STAGE_AWAY_MS = 8 * HOUR;
+/** Reminder interval choices, in minutes. */
+export const REMINDER_INTERVALS = [10, 15, 20, 30, 45, 60] as const;
 /** Snooze after dismissing a reminder. */
 export const SNOOZE_MS = 5 * MINUTE;
 /** A care session of this length counts as a qualifying break. */

@@ -2,6 +2,7 @@
   import {
     GROWTH_MODES,
     normalizeHost,
+    REMINDER_INTERVALS,
     SEED_PICKS,
     WIND_SPEEDS,
     type Action,
@@ -33,7 +34,6 @@
     [40, 'set.normal'],
     [20, 'set.fast'],
   ];
-  const reminderSteps = [10, 15, 20, 30, 45, 60];
   const windKeys: Record<WindSpeed, 'set.windOff' | 'set.windCalm' | 'set.windGentle' | 'set.windBreezy'> = {
     off: 'set.windOff',
     calm: 'set.windCalm',
@@ -228,7 +228,7 @@
       <div class="setrow">
         <span class="l">{t('set.every')}</span>
         <div class="seg" role="group" aria-label={t('set.every')}>
-          {#each reminderSteps as m}
+          {#each REMINDER_INTERVALS as m}
             <button
               type="button"
               class:on={s.reminderMinutes === m}

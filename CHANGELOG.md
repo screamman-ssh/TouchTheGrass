@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Reminder interval in the popup.** Choose Off, 10, 15, 20, 30, 45 or 60 minutes without opening Settings.
+
+### Changed
+
+- **Shorter popup.** The large grass overlay card moved to a compact row next to the per-site toggle, and the four stat cards are now one small summary. The overlay switch in the header still turns the whole extension on or off.
+
 ### Changed
 
 - The user-facing name is now **Touch The Grass**. The repository, package names, website path and file names are unchanged.
