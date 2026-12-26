@@ -7,17 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Added
 
-- **Reminder interval in the popup.** Choose Off, 10, 15, 20, 30, 45 or 60 minutes without opening Settings.
+- **Tool size** setting for the tool cursors: Small (32 px), **Medium (64 px, the new default)**, Large (96 px) or XL (128 px). Every option is a whole-pixel scale, so the pixel art stays sharp. Hotspots scale with the size, and a change resizes the cursor right away in every open tab. Find it under the tool picker in the popup and on the Settings page (English and Thai).
+- **Reminder interval (min)** picker in the popup: Off, 10, 15, 20, 30, 45 or 60 minutes. Picking a number turns reminders on and sets the interval; Off turns them off.
+- The website now links to the live **Chrome Web Store** listing. The Chrome and Edge buttons both install from the Chrome Web Store, and manual `.zip` sideload steps stay available as a note.
 
 ### Changed
 
-- **Shorter popup.** The large grass overlay card moved to a compact row next to the per-site toggle, and the four stat cards are now one small summary. The overlay switch in the header still turns the whole extension on or off.
-
-### Changed
-
+- **32×32 pixel-art tool icons.** The scissors (wooden garden shears), hand, watering can and cursor are redrawn at 32×32 with new animations.
+- **Watering can pouring.** Holding the can tilts it and pours, and the falling droplets keep animating while you hold. Releasing plays the tilt back to the upright can.
+- **Hand grabbing.** The hand now curls into a closed fist to grab and lifts as it pulls.
+- **Cleaner, more compact popup.** The large Grass overlay card is now a compact row above "Grass on this site", the four stat cards are one small summary, and the scroll comparison line is gone.
 - The user-facing name is now **Touch The Grass**. The repository, package names, website path and file names are unchanged.
+
+### Fixed
+
+- Scissors no longer feel delayed or snap back on after you switch tools.
+- Tools no longer get stuck cutting, pouring or pulling after a cancelled drag, a lost pointer or a window switch.
+- One press of Escape now puts the active tool away, even while the toolbox is open or mid-stroke.
 
 ## [0.2.0] - 2026-11-29
 
@@ -64,6 +74,7 @@ First public release of TouchTheGrass: a Manifest V3 extension (Chrome, Edge, Fi
 - Removed the Free / Open source / No account badges from the landing hero.
 - Hid the Garden / Stats / Settings header nav on the landing page (those links stay on the app pages).
 
-[Unreleased]: https://github.com/screamman-ssh/TouchTheGrass/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/screamman-ssh/TouchTheGrass/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/screamman-ssh/TouchTheGrass/releases/tag/v0.3.0
 [0.2.0]: https://github.com/screamman-ssh/TouchTheGrass/releases/tag/v0.2.0
 [0.1.0]: https://github.com/screamman-ssh/TouchTheGrass/releases/tag/v0.1.0
