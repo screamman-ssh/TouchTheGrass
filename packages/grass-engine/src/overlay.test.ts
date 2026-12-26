@@ -1,9 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { defaultState, reduce, type Action, type Tool, type TtgState } from '@ttg/core';
+import { defaultState, reduce, type Action, type Tool, type ToolSize, type TtgState } from '@ttg/core';
 import { parseHTML } from 'linkedom';
-import { mountOverlay, type OverlayController } from './overlay';
-import { TOOL_SPRITES } from './sprite-data';
-import { spriteDataURL, toolSprite } from './sprites';
+import { cursorHotspotOffset, cursorScaleFor, mountOverlay, type OverlayController } from './overlay';
 
 type DomWindow = Window & typeof globalThis;
 
@@ -255,97 +253,43 @@ describe('storage sync of meta.tool', () => {
   });
 });
 
-describe('watering can pour loop', () => {
-  // Which can frame the cursor currently shows (-1 if none).
-  function canFrame(cursor: HTMLElement): number {
-    const src = cursor.querySelector('img')?.getAttribute('src');
-    return TOOL_SPRITES.can.findIndex((_, i) => spriteDataURL(toolSprite('can', i, { scale: 1 })) === src);
-  }
-  function hold(canvas: HTMLCanvasElement) {
-    vi.useFakeTimers();
-    pointer('pointerdown', 300, 600, 1, canvas);
-  }
-  function expectNoTimersLeft() {
-    expect(vi.getTimerCount()).toBe(0);
-  }
+describe('tool size', () => {
+  const img = (cursor: HTMLElement) => cursor.querySelector('img') as HTMLImageElement;
 
-  it('plays the pour-in, then loops between frames 2 and 3 while held', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    expect(canFrame(cursor)).toBe(1);
-    vi.advanceTimersByTime(90);
-    expect(canFrame(cursor)).toBe(2);
-    vi.advanceTimersByTime(90);
-    expect(canFrame(cursor)).toBe(3);
-    const seen: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      vi.advanceTimersByTime(200);
-      seen.push(canFrame(cursor));
+  it('scales every tool cursor by whole pixels and keeps the hotspot on the pointer', () => {
+    const expected = { small: 32, medium: 64, large: 96, xl: 128 };
+    for (const [size, px] of Object.entries(expected) as [ToolSize, number][]) {
+      for (const [tool, hotspot] of [
+        ['scissors', [23, 5]],
+        ['hand', [12, 18]],
+        ['can', [4, 9]],
+      ] as [Tool, [number, number]][]) {
+        expect(cursorScaleFor(tool, size) * 32).toBe(px);
+        const k = px / 32;
+        expect(cursorHotspotOffset(tool, size)).toEqual([-hotspot[0] * k, -hotspot[1] * k]);
+      }
     }
-    expect(seen).toEqual([2, 3, 2, 3]);
+    expect(cursorScaleFor('seed', 'small') * 8).toBe(16);
+    expect(cursorScaleFor('seed', 'medium') * 8).toBe(32);
   });
 
-  it('returns to idle through [2, 1, 0] on release and leaves no timers', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    pointer('pointerup', 300, 600, 0);
-    expect(canFrame(cursor)).toBe(2);
-    vi.advanceTimersByTime(80);
-    expect(canFrame(cursor)).toBe(1);
-    vi.advanceTimersByTime(80);
-    expect(canFrame(cursor)).toBe(0);
-    vi.advanceTimersByTime(2000);
-    expect(canFrame(cursor)).toBe(0);
-    expectNoTimersLeft();
+  it('draws the default cursor at 64 px', () => {
+    const { cursor } = mount('scissors');
+    expect(img(cursor).getAttribute('width')).toBe('64');
+    expect(cursor.style.marginLeft).toBe('-46px');
+    expect(cursor.style.marginTop).toBe('-10px');
   });
 
-  it('clears the loop when released before the pour-in finishes', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(50);
-    pointer('pointerup', 300, 600, 0);
-    vi.advanceTimersByTime(2000);
-    expect(canFrame(cursor)).toBe(0);
-    expectNoTimersLeft();
-  });
-
-  it('clears the loop on pointercancel', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    pointer('pointercancel', 300, 600, 0);
-    vi.advanceTimersByTime(2000);
-    expect(canFrame(cursor)).toBe(0);
-    expectNoTimersLeft();
-  });
-
-  it('clears the loop on Escape', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    pressEscape();
-    expect(cursor.hidden).toBe(true);
-    vi.advanceTimersByTime(2000);
-    expectNoTimersLeft();
-  });
-
-  it('clears the loop when the tool changes elsewhere', () => {
-    const { ov, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    ov.update(stateWith('scissors'));
-    vi.advanceTimersByTime(2000);
-    expectNoTimersLeft();
-  });
-
-  it('clears the loop on destroy', () => {
-    const { ov, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    ov.destroy();
-    // Let the short-lived water drop effects expire; a leaked loop would keep running.
-    vi.advanceTimersByTime(2000);
-    expectNoTimersLeft();
+  it('resizes the active cursor when the size changes in storage', () => {
+    const { ov, cursor } = mount('hand');
+    const base = stateWith('hand');
+    ov.update({ ...base, settings: { ...base.settings, toolSize: 'xl' } });
+    expect(img(cursor).getAttribute('width')).toBe('128');
+    expect(cursor.style.marginLeft).toBe('-48px');
+    expect(cursor.style.marginTop).toBe('-72px');
+    ov.update({ ...base, settings: { ...base.settings, toolSize: 'small' } });
+    expect(img(cursor).getAttribute('width')).toBe('32');
+    expect(cursor.style.marginLeft).toBe('-12px');
+    expect(cursor.style.marginTop).toBe('-18px');
   });
 });

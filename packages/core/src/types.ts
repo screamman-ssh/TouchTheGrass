@@ -22,6 +22,11 @@ export const SEED_PICKS = ['random', 'choose'] as const;
 export type SeedPick = (typeof SEED_PICKS)[number];
 export const DEFAULT_SEED_PICK: SeedPick = 'random';
 
+/** Size of the on-page tool cursor. Small is the original 32 px; Medium (64 px) is the default. */
+export const TOOL_SIZES = ['small', 'medium', 'large', 'xl'] as const;
+export type ToolSize = (typeof TOOL_SIZES)[number];
+export const DEFAULT_TOOL_SIZE: ToolSize = 'medium';
+
 export interface Settings {
   growthMinutesToFull: number;
   reminderMinutes: number;
@@ -47,6 +52,8 @@ export interface Settings {
   scrollGrowthSpeed: ScrollGrowthSpeed;
   /** Metres of scrolling to full cover when speed is Custom. Ignored for named presets. */
   scrollMetersToFull: number;
+  /** Size of the tool cursor sprite on the page. */
+  toolSize: ToolSize;
 }
 
 export interface GrassState {

@@ -3,17 +3,19 @@
     GROWTH_MODES,
     MAX_SEEDS,
     MINUTE,
+    REMINDER_INTERVALS,
     coverage,
     coverageWord,
     dayKey,
     formatScrollDistance,
     minutesToFullCover,
-    scrollComparisonKey,
     todayScrollPx,
+    TOOL_SIZES,
     totalSeeds,
     type Action,
     type GrowthMode,
     type Tool,
+    type ToolSize,
     type Translate,
     type TtgState,
   } from '@ttg/core';
@@ -44,7 +46,6 @@
   const todayKey = $derived(dayKey(Date.now()));
   const scrollToday = $derived(todayScrollPx(state.statsDaily, todayKey));
   const scrollTotal = $derived(state.meta.scrollPxTotal ?? 0);
-  const scrollCmp = $derived(scrollComparisonKey(scrollToday));
   const seeds = $derived(totalSeeds(state.garden));
   const nextRem = $derived(
     Math.max(0, Math.ceil(state.settings.reminderMinutes - state.meta.reminderOpenMs / MINUTE)),
@@ -59,6 +60,15 @@
     { id: 'hand', spr: 'hand', key: 'tool.hand' },
     { id: 'can', spr: 'can', key: 'tool.canShort' },
   ];
+  const toolSizeKeys: Record<
+    ToolSize,
+    'toolSize.small' | 'toolSize.medium' | 'toolSize.large' | 'toolSize.xl'
+  > = {
+    small: 'toolSize.small',
+    medium: 'toolSize.medium',
+    large: 'toolSize.large',
+    xl: 'toolSize.xl',
+  };
   const enabled = $derived(state.settings.extensionEnabled);
   const setEnabled = (on: boolean) => dispatch({ type: 'updateSettings', patch: { extensionEnabled: on } });
   const modeKeys: Record<GrowthMode, 'pop.modeScreen' | 'pop.modeScroll' | 'pop.modePaused'> = {
@@ -119,21 +129,6 @@
       </div>
     </div>
   {:else}
-    <div class="master" class:off={!state.settings.overlayEnabled}>
-      <span class="l"
-        >{t('pop.overlay')}<small
-          >{state.settings.overlayEnabled ? t('pop.overlayOn') : t('pop.overlayOff')}</small
-        ></span
-      >
-      <Toggle
-        on={state.settings.overlayEnabled}
-        label={t('pop.overlay')}
-        onText={t('on')}
-        offText={t('off')}
-        onchange={(on) => dispatch({ type: 'updateSettings', patch: { overlayEnabled: on } })}
-      />
-    </div>
-
     <div
       class="glass"
       class:off={!state.settings.overlayEnabled}
@@ -179,30 +174,35 @@
       />
     {/if}
 
-    <div class="tiles">
-      <div class="tile pxb">
-        <span class="k"><Spr name="clock" ui scale={1} />{t('pop.today')}</span>
-        <span class="v">{fmtMinutes(today)}</span>
-      </div>
-      <div class="tile pxb">
-        <span class="k"><Spr name="seed" ui scale={2} />{t('pop.seeds')}</span>
-        <span class="v">{seeds} <small>{t('pop.of', { n: MAX_SEEDS })}</small></span>
-      </div>
+    <div class="summary xs">
+      <span>{t('pop.today')} <b>{fmtMinutes(today)}</b></span>
+      <span>{t('pop.seeds')} <b>{seeds}</b> {t('pop.of', { n: MAX_SEEDS })}</span>
+      <span>{t('pop.scrollToday')} <b>{formatScrollDistance(scrollToday, state.settings.locale)}</b></span>
+      <span>{t('pop.scrollTotal')} <b>{formatScrollDistance(scrollTotal, state.settings.locale)}</b></span>
     </div>
-    <div class="tiles">
-      <div class="tile pxb">
-        <span class="k">{t('pop.scrollToday')}</span>
-        <span class="v">{formatScrollDistance(scrollToday, state.settings.locale)}</span>
-      </div>
-      <div class="tile pxb">
-        <span class="k">{t('pop.scrollTotal')}</span>
-        <span class="v">{formatScrollDistance(scrollTotal, state.settings.locale)}</span>
-      </div>
-    </div>
-    {#if scrollCmp}
-      <div class="xs muted scroll-cmp">{t(scrollCmp)}</div>
-    {/if}
 
+    <div class="sec"><span>{t('pop.reminder')}</span></div>
+    <div class="seg" role="group" aria-label={t('pop.reminder')}>
+      <button
+        type="button"
+        class:on={!state.settings.reminderEnabled}
+        aria-pressed={!state.settings.reminderEnabled}
+        onclick={() => dispatch({ type: 'updateSettings', patch: { reminderEnabled: false } })}
+      >
+        {t('tool.off')}
+      </button>
+      {#each REMINDER_INTERVALS as m}
+        <button
+          type="button"
+          class:on={state.settings.reminderEnabled && state.settings.reminderMinutes === m}
+          aria-pressed={state.settings.reminderEnabled && state.settings.reminderMinutes === m}
+          onclick={() =>
+            dispatch({ type: 'updateSettings', patch: { reminderEnabled: true, reminderMinutes: m } })}
+        >
+          {m}
+        </button>
+      {/each}
+    </div>
     <div class="remline" class:due={state.meta.reminderDue}>
       <span class="sq"></span>
       {#if !state.settings.reminderEnabled}{t('pop.remOff')}{:else if state.meta.reminderDue}{t(
@@ -223,7 +223,29 @@
         </button>
       {/each}
     </div>
+    <div class="sec"><span>{t('pop.toolSize')}</span></div>
+    <div class="seg" role="group" aria-label={t('pop.toolSize')}>
+      {#each TOOL_SIZES as size}
+        <button
+          type="button"
+          class:on={state.settings.toolSize === size}
+          aria-pressed={state.settings.toolSize === size}
+          onclick={() => dispatch({ type: 'updateSettings', patch: { toolSize: size } })}
+          >{t(toolSizeKeys[size])}</button
+        >
+      {/each}
+    </div>
 
+    <div class="row-t overlay-row">
+      <span class="l">{t('pop.overlay')}</span>
+      <Toggle
+        on={state.settings.overlayEnabled}
+        label={t('pop.overlay')}
+        onText={t('on')}
+        offText={t('off')}
+        onchange={(on) => dispatch({ type: 'updateSettings', patch: { overlayEnabled: on } })}
+      />
+    </div>
     <div class="row-t" style="margin-top:6px">
       <span class="l">{t('pop.site')}<small>{host ?? t('pop.siteNone')}</small></span>
       {#if host}

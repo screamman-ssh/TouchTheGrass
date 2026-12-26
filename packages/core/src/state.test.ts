@@ -298,4 +298,17 @@ describe('random seed pick', () => {
     expect(s.meta.pendingRewards).toBe(0);
     expect(s.meta.lastClaimedKind).toBe('daisy');
   });
+
+  it('defaults tool size to medium and clamps unknown values', () => {
+    expect(defaultSettings().toolSize).toBe('medium');
+    expect(defaultState(T0).settings.toolSize).toBe('medium');
+    for (const size of ['small', 'medium', 'large', 'xl'] as const) {
+      expect(sanitizeSettings({ ...defaultSettings(), toolSize: size }).toolSize).toBe(size);
+    }
+    expect(sanitizeSettings({ ...defaultSettings(), toolSize: 'huge' as never }).toolSize).toBe('medium');
+    const next = reduce(defaultState(T0), { type: 'updateSettings', patch: { toolSize: 'xl' } }, T0);
+    expect(next.settings.toolSize).toBe('xl');
+    expect(normalize({ settings: {} } as never, T0).settings.toolSize).toBe('medium');
+    expect(normalize({ settings: { toolSize: 'small' } } as never, T0).settings.toolSize).toBe('small');
+  });
 });
