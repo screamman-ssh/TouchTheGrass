@@ -2,6 +2,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultState, reduce, type Action, type Tool, type TtgState } from '@ttg/core';
 import { parseHTML } from 'linkedom';
 import { mountOverlay, type OverlayController } from './overlay';
+import { TOOL_SPRITES } from './sprite-data';
+import { spriteDataURL, toolSprite } from './sprites';
 
 type DomWindow = Window & typeof globalThis;
 
@@ -25,19 +27,36 @@ beforeAll(async () => {
   g.cancelAnimationFrame = (id: number) => clearTimeout(id);
 
   const proto = Object.getPrototypeOf(doc.createElement('canvas')) as HTMLCanvasElement;
-  proto.getContext = (() => ({
-    imageSmoothingEnabled: false,
-    createImageData: (w: number, h: number) => ({
-      data: new Uint8ClampedArray(w * h * 4),
-      width: w,
-      height: h,
-    }),
-    putImageData() {},
-    fillRect() {},
-    clearRect() {},
-    drawImage() {},
-  })) as unknown as HTMLCanvasElement['getContext'];
-  proto.toDataURL = () => 'data:image/png;base64,';
+  // Record each canvas's drawn pixels so toDataURL can tell sprite frames apart.
+  const drawn = new WeakMap<HTMLCanvasElement, string[]>();
+  proto.getContext = function (this: HTMLCanvasElement) {
+    const ops: string[] = [];
+    drawn.set(this, ops);
+    let fill = '';
+    return {
+      imageSmoothingEnabled: false,
+      createImageData: (w: number, h: number) => ({
+        data: new Uint8ClampedArray(w * h * 4),
+        width: w,
+        height: h,
+      }),
+      putImageData() {},
+      get fillStyle() {
+        return fill;
+      },
+      set fillStyle(v: string) {
+        fill = v;
+      },
+      fillRect(x: number, y: number) {
+        ops.push(`${fill}@${x},${y}`);
+      },
+      clearRect() {},
+      drawImage() {},
+    };
+  } as unknown as HTMLCanvasElement['getContext'];
+  proto.toDataURL = function (this: HTMLCanvasElement) {
+    return 'data:image/png;base64,' + btoa((drawn.get(this) ?? []).join(';'));
+  };
 });
 
 const mounted: OverlayController[] = [];
@@ -53,13 +72,13 @@ function stateWith(tool: Tool): TtgState {
   return s;
 }
 
-function mount(tool: Tool, mirror = false) {
+function mount(tool: Tool, mirror = false, reducedMotion = true) {
   let stored = stateWith(tool);
   const actions: Action[] = [];
   const ov = mountOverlay({
     css: '',
     state: stored,
-    reducedMotion: true,
+    reducedMotion,
     openShadow: true,
     onAction: (a) => {
       actions.push(a);
@@ -233,5 +252,100 @@ describe('storage sync of meta.tool', () => {
     m.ov.update(echo);
     expect(m.cursor.hidden).toBe(true);
     expect(m.stored().meta.tool).toBe('off');
+  });
+});
+
+describe('watering can pour loop', () => {
+  // Which can frame the cursor currently shows (-1 if none).
+  function canFrame(cursor: HTMLElement): number {
+    const src = cursor.querySelector('img')?.getAttribute('src');
+    return TOOL_SPRITES.can.findIndex((_, i) => spriteDataURL(toolSprite('can', i, { scale: 1 })) === src);
+  }
+  function hold(canvas: HTMLCanvasElement) {
+    vi.useFakeTimers();
+    pointer('pointerdown', 300, 600, 1, canvas);
+  }
+  function expectNoTimersLeft() {
+    expect(vi.getTimerCount()).toBe(0);
+  }
+
+  it('plays the pour-in, then loops between frames 2 and 3 while held', () => {
+    const { cursor, canvas } = mount('can', false, false);
+    hold(canvas);
+    expect(canFrame(cursor)).toBe(1);
+    vi.advanceTimersByTime(90);
+    expect(canFrame(cursor)).toBe(2);
+    vi.advanceTimersByTime(90);
+    expect(canFrame(cursor)).toBe(3);
+    const seen: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      vi.advanceTimersByTime(200);
+      seen.push(canFrame(cursor));
+    }
+    expect(seen).toEqual([2, 3, 2, 3]);
+  });
+
+  it('returns to idle through [2, 1, 0] on release and leaves no timers', () => {
+    const { cursor, canvas } = mount('can', false, false);
+    hold(canvas);
+    vi.advanceTimersByTime(1000);
+    pointer('pointerup', 300, 600, 0);
+    expect(canFrame(cursor)).toBe(2);
+    vi.advanceTimersByTime(80);
+    expect(canFrame(cursor)).toBe(1);
+    vi.advanceTimersByTime(80);
+    expect(canFrame(cursor)).toBe(0);
+    vi.advanceTimersByTime(2000);
+    expect(canFrame(cursor)).toBe(0);
+    expectNoTimersLeft();
+  });
+
+  it('clears the loop when released before the pour-in finishes', () => {
+    const { cursor, canvas } = mount('can', false, false);
+    hold(canvas);
+    vi.advanceTimersByTime(50);
+    pointer('pointerup', 300, 600, 0);
+    vi.advanceTimersByTime(2000);
+    expect(canFrame(cursor)).toBe(0);
+    expectNoTimersLeft();
+  });
+
+  it('clears the loop on pointercancel', () => {
+    const { cursor, canvas } = mount('can', false, false);
+    hold(canvas);
+    vi.advanceTimersByTime(1000);
+    pointer('pointercancel', 300, 600, 0);
+    vi.advanceTimersByTime(2000);
+    expect(canFrame(cursor)).toBe(0);
+    expectNoTimersLeft();
+  });
+
+  it('clears the loop on Escape', () => {
+    const { cursor, canvas } = mount('can', false, false);
+    hold(canvas);
+    vi.advanceTimersByTime(1000);
+    pressEscape();
+    expect(cursor.hidden).toBe(true);
+    vi.advanceTimersByTime(2000);
+    expectNoTimersLeft();
+  });
+
+  it('clears the loop when the tool changes elsewhere', () => {
+    const { ov, canvas } = mount('can', false, false);
+    hold(canvas);
+    vi.advanceTimersByTime(1000);
+    ov.update(stateWith('scissors'));
+    vi.advanceTimersByTime(2000);
+    expectNoTimersLeft();
+  });
+
+  it('clears the loop on destroy', () => {
+    const { ov, canvas } = mount('can', false, false);
+    hold(canvas);
+    vi.advanceTimersByTime(1000);
+    ov.destroy();
+    // Let the short-lived water drop effects expire; a leaked loop would keep running.
+    vi.advanceTimersByTime(2000);
+    expectNoTimersLeft();
   });
 });

@@ -476,6 +476,8 @@ ${extra}
   let prevX: number | null = null;
   let animTimer: ReturnType<typeof setTimeout> | undefined;
   let canTimer: ReturnType<typeof setInterval> | undefined;
+  let pourTimer: ReturnType<typeof setTimeout> | undefined;
+  let pourLoop: ReturnType<typeof setInterval> | undefined;
   let pullTimer: ReturnType<typeof setTimeout> | undefined;
   function stopGesture() {
     dragging = false;
@@ -483,8 +485,29 @@ ${extra}
     clearInterval(canTimer);
     clearTimeout(animTimer);
     clearTimeout(pullTimer);
+    stopPourLoop();
     pullTimer = undefined;
     flushMows();
+  }
+  // Stop the held watering can's f2 <-> f3 droplet loop.
+  function stopPourLoop() {
+    clearTimeout(pourTimer);
+    clearInterval(pourLoop);
+    pourTimer = undefined;
+    pourLoop = undefined;
+  }
+  // After the pour-in [1, 2, 3] ends, alternate the two deep-tilt droplet frames while held.
+  function startPourLoop() {
+    stopPourLoop();
+    if (reduced) return;
+    pourTimer = setTimeout(() => {
+      pourTimer = undefined;
+      let frame = 3;
+      pourLoop = setInterval(() => {
+        frame = frame === 3 ? 2 : 3;
+        cursorFrame('can', frame);
+      }, 200);
+    }, 180);
   }
   function playFrames(
     name: string,
@@ -555,6 +578,7 @@ ${extra}
     } else if (mode === 'can') {
       dragging = true;
       playFrames('can', [1, 2, 3], 90);
+      startPourLoop();
       engine.waterAt(x, y);
       clearInterval(canTimer);
       canTimer = setInterval(() => {
@@ -614,6 +638,7 @@ ${extra}
     dragging = false;
     prevX = null;
     clearInterval(canTimer);
+    stopPourLoop();
     if (mode === 'scissors') cursorFrame('scissors', 3);
     if (mode === 'can') playFrames('can', [2, 1, 0], 80);
   }
