@@ -1,4 +1,4 @@
-import { isExcluded, isOfficialPage, normalize, tick, type TtgState } from '@ttg/core';
+import { isExcluded, isOfficialPage, normalize, reduce, tick, type TtgState } from '@ttg/core';
 import { mountOverlay, type OverlayController } from '@ttg/grass-engine';
 import ttgCss from '@ttg/ui/styles/ttg.css?raw';
 import overlayCss from '@ttg/ui/styles/overlay.css?raw';
@@ -81,6 +81,7 @@ export default defineContentScript({
             onAction: (a) => {
               // Persist in the background; the overlay already applied the
               // gesture locally and does not wait on this round-trip.
+              state = reduce(state, a, Date.now());
               dispatch(a).catch(() => {});
             },
           });

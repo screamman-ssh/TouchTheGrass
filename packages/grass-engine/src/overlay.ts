@@ -430,6 +430,7 @@ ${extra}
   function applyMode() {
     const next = modeOf(state);
     const changed = next !== mode;
+    if (changed) stopGesture();
     mode = next;
     rootEl.classList.toggle('care', mode !== 'browse');
     engine.setMode(mode);
@@ -475,6 +476,16 @@ ${extra}
   let prevX: number | null = null;
   let animTimer: ReturnType<typeof setTimeout> | undefined;
   let canTimer: ReturnType<typeof setInterval> | undefined;
+  let pullTimer: ReturnType<typeof setTimeout> | undefined;
+  function stopGesture() {
+    dragging = false;
+    prevX = null;
+    clearInterval(canTimer);
+    clearTimeout(animTimer);
+    clearTimeout(pullTimer);
+    pullTimer = undefined;
+    flushMows();
+  }
   function playFrames(
     name: string,
     frames: number[],
@@ -530,8 +541,11 @@ ${extra}
       canvas.setPointerCapture?.(e.pointerId);
     } else if (mode === 'hand') {
       playFrames('hand', [1, 2, 3], 110, 0);
-      setTimeout(
+      clearTimeout(pullTimer);
+      pullTimer = setTimeout(
         () => {
+          pullTimer = undefined;
+          if (mode !== 'hand') return;
           engine.pullAt(x);
           adoptLocalColumns();
           fx('fx-patch', 'patch', 1, x - 24, y - 24, 3);
@@ -580,6 +594,10 @@ ${extra}
     lastPtr.x = e.clientX;
     lastPtr.y = e.clientY;
     if (mode !== 'browse') cursor.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+    if (dragging && (e.buttons & 1) === 0) {
+      endGesture();
+      return;
+    }
     if (dragging && !boxDragging && mode === 'scissors' && e.buttons & 1) {
       engine.mowAt(e.clientX, e.clientY, prevX ?? e.clientX);
       adoptLocalColumns();
@@ -590,7 +608,7 @@ ${extra}
       }
     }
   }
-  function onWinUp() {
+  function endGesture() {
     flushMows();
     if (!dragging) return;
     dragging = false;
@@ -598,6 +616,12 @@ ${extra}
     clearInterval(canTimer);
     if (mode === 'scissors') cursorFrame('scissors', 3);
     if (mode === 'can') playFrames('can', [2, 1, 0], 80);
+  }
+  function onWinBlur() {
+    endGesture();
+  }
+  function onDocVisibility() {
+    if (document.hidden) endGesture();
   }
 
   // ---- toolbox dock position ----
@@ -814,16 +838,18 @@ ${extra}
     renderNudge();
   });
   function onKey(e: KeyboardEvent) {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' && e.code !== 'Escape') return;
     if (popOpen) {
       setPop(false);
       boxBtn.focus({ preventScroll: true });
-    } else if (mode !== 'browse') {
+    }
+    if (mode !== 'browse') {
+      stopGesture();
       state = { ...state, meta: { ...state.meta, tool: 'off', seed: null } };
       opts.onAction({ type: 'setTool', tool: 'off' });
       opts.onAction({ type: 'setSeed', seed: null });
       renderAll();
-    } else if (!nudge.hidden) {
+    } else if (!popOpen && !nudge.hidden) {
       if (state.meta.pendingRewards > 0) rewardHiddenAt = state.meta.pendingRewards;
       else {
         reminderHidden = true;
@@ -834,15 +860,29 @@ ${extra}
   }
   canvas.addEventListener('pointerdown', onCanvasDown);
   addEventListener('pointermove', onWinMove, { passive: true });
-  addEventListener('pointerup', onWinUp);
+  addEventListener('pointerup', endGesture);
+  addEventListener('pointercancel', endGesture);
+  canvas.addEventListener('lostpointercapture', endGesture);
+  addEventListener('blur', onWinBlur);
+  document.addEventListener('visibilitychange', onDocVisibility);
   addEventListener('keydown', onKey, true);
 
   renderAll();
 
-  return {
+  const controller: OverlayController = {
     engine,
     root,
     updateOdometer(next) {
+      const toolChanged =
+        next.meta.tool !== state.meta.tool ||
+        next.meta.seed !== state.meta.seed ||
+        next.meta.reminderDue !== state.meta.reminderDue ||
+        next.meta.pendingRewards !== state.meta.pendingRewards ||
+        next.meta.lastClaimedKind !== state.meta.lastClaimedKind;
+      if (toolChanged) {
+        controller.update(next);
+        return;
+      }
       state = { ...state, statsDaily: next.statsDaily, meta: next.meta, settings: next.settings };
       t = translator(state.settings.locale);
       paintOdo();
@@ -878,15 +918,18 @@ ${extra}
     },
     destroy() {
       endSession();
-      clearInterval(canTimer);
-      clearTimeout(animTimer);
+      stopGesture();
       cancelFall();
       flushMows();
       clearRewardTimer();
       engine.destroy();
       reducedMq?.removeEventListener?.('change', onReduced);
       removeEventListener('pointermove', onWinMove);
-      removeEventListener('pointerup', onWinUp);
+      removeEventListener('pointerup', endGesture);
+      removeEventListener('pointercancel', endGesture);
+      canvas.removeEventListener('lostpointercapture', endGesture);
+      removeEventListener('blur', onWinBlur);
+      document.removeEventListener('visibilitychange', onDocVisibility);
       removeEventListener('pointermove', onBoxMove);
       removeEventListener('pointerup', onBoxUp);
       removeEventListener('pointercancel', onBoxUp);
@@ -895,6 +938,7 @@ ${extra}
       host.remove();
     },
   };
+  return controller;
 }
 
 export { coverageWord };
