@@ -1,0 +1,62 @@
+import { ANIMAL_KINDS, EGG_HATCH_MS, type MeadowAnimal } from '@ttg/core';
+import { describe, expect, it } from 'vitest';
+import { actorFrame, stepActor, syncActors } from './animals';
+
+const T0 = 1_700_000_000_000;
+
+describe('meadow animal actors', () => {
+  it('wobbles as an egg before hatchedAt, then hatches once', () => {
+    const list: MeadowAnimal[] = [
+      { id: 'frog-1', kind: 'frog', x: 250, placedAt: T0, hatchedAt: T0 + EGG_HATCH_MS },
+    ];
+    const [a] = syncActors([], list, 120, T0);
+    expect(a.phase).toBe('egg');
+    expect(a.hatched).toBe(false);
+
+    const before = stepActor(a, 120, T0 + 500, false, () => 0.5);
+    expect(before.justHatched).toBe(false);
+    expect(a.phase).toBe('egg');
+    expect(actorFrame(a, 0)).toBe('egg');
+
+    const hatch = stepActor(a, 120, T0 + EGG_HATCH_MS, false, () => 0.5);
+    expect(hatch.justHatched).toBe(true);
+    expect(a.hatched).toBe(true);
+    expect(a.phase).toBe('idle');
+
+    const after = stepActor(a, 120, T0 + EGG_HATCH_MS + 100, false, () => 0.5);
+    expect(after.justHatched).toBe(false);
+  });
+
+  it('keeps wandering animals strictly within viewport bounds', () => {
+    const list: MeadowAnimal[] = ANIMAL_KINDS.map((kind, i) => ({
+      id: `${kind}-${i}`,
+      kind,
+      x: i * 150,
+      placedAt: T0 - 10_000,
+      hatchedAt: T0 - 5_000,
+    }));
+    const actors = syncActors([], list, 80, T0);
+    for (let t = 0; t < 400; t++) {
+      for (const a of actors) {
+        stepActor(a, 80, T0 + t * 33, false, () => ((t * 37) % 100) / 100);
+        expect(a.x).toBeGreaterThanOrEqual(10);
+        expect(a.x).toBeLessThanOrEqual(70);
+      }
+    }
+  });
+
+  it('keeps eggs and animals still under reduced motion', () => {
+    const list: MeadowAnimal[] = [
+      { id: 'rabbit-1', kind: 'rabbit', x: 150, placedAt: T0, hatchedAt: T0 + EGG_HATCH_MS },
+    ];
+    const [a] = syncActors([], list, 120, T0);
+    stepActor(a, 120, T0 + 100, true);
+    expect(a.wobbleX).toBe(0);
+    stepActor(a, 120, T0 + EGG_HATCH_MS, true);
+    const x0 = a.x;
+    for (let i = 0; i < 60; i++) stepActor(a, 120, T0 + EGG_HATCH_MS + i * 50, true);
+    expect(a.x).toBe(x0);
+    expect(a.phase).toBe('idle');
+    expect(a.hopY).toBe(0);
+  });
+});

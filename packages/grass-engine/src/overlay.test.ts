@@ -2,8 +2,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { defaultState, reduce, type Action, type Tool, type ToolSize, type TtgState } from '@ttg/core';
 import { parseHTML } from 'linkedom';
 import { cursorHotspotOffset, cursorScaleFor, mountOverlay, type OverlayController } from './overlay';
-import { TOOL_SPRITES } from './sprite-data';
-import { spriteDataURL, toolSprite } from './sprites';
 
 type DomWindow = Window & typeof globalThis;
 
@@ -169,16 +167,6 @@ describe('drag state reset', () => {
     hoverWithButtonHeld(500);
     expect(cutColumns(ov)).toBe(before);
   });
-
-  it('stops the watering can interval on pointercancel', () => {
-    vi.useFakeTimers();
-    const { actions, canvas } = mount('can');
-    pointer('pointerdown', 300, 600, 1, canvas);
-    pointer('pointercancel', 300, 600, 0);
-    const watered = actions.filter((a) => a.type === 'water').length;
-    vi.advanceTimersByTime(1000);
-    expect(actions.filter((a) => a.type === 'water').length).toBe(watered);
-  });
 });
 
 describe('Escape turns the tool off', () => {
@@ -264,15 +252,12 @@ describe('tool size', () => {
       for (const [tool, hotspot] of [
         ['scissors', [23, 5]],
         ['hand', [12, 18]],
-        ['can', [4, 9]],
       ] as [Tool, [number, number]][]) {
         expect(cursorScaleFor(tool, size) * 32).toBe(px);
         const k = px / 32;
         expect(cursorHotspotOffset(tool, size)).toEqual([-hotspot[0] * k, -hotspot[1] * k]);
       }
     }
-    expect(cursorScaleFor('seed', 'small') * 8).toBe(16);
-    expect(cursorScaleFor('seed', 'medium') * 8).toBe(32);
   });
 
   it('draws the default cursor at 64 px', () => {
@@ -296,97 +281,71 @@ describe('tool size', () => {
   });
 });
 
-describe('watering can pour loop', () => {
-  // Which can frame the cursor currently shows (-1 if none). Default tool size is 2x.
-  function canFrame(cursor: HTMLElement): number {
-    const src = cursor.querySelector('img')?.getAttribute('src');
-    return TOOL_SPRITES.can.findIndex((_, i) => spriteDataURL(toolSprite('can', i, { scale: 2 })) === src);
-  }
-  function hold(canvas: HTMLCanvasElement) {
-    vi.useFakeTimers();
-    pointer('pointerdown', 300, 600, 1, canvas);
-  }
-  function expectNoTimersLeft() {
-    expect(vi.getTimerCount()).toBe(0);
-  }
+describe('animal egg picker and placement', () => {
+  it('shows all seven animal eggs and no watering can in the toolbox popup', () => {
+    const s = stateWith('off');
+    s.meadow.eggs.frog = 2;
+    const actions: Action[] = [];
+    const ov = mountOverlay({
+      css: '',
+      state: s,
+      reducedMotion: true,
+      openShadow: true,
+      onAction: (a) => actions.push(a),
+    });
+    mounted.push(ov);
+    ov.openToolbox();
+    const pop = ov.root.querySelector('.toolbox-pop') as HTMLElement;
+    expect(pop.hidden).toBe(false);
+    expect(pop.querySelector('[data-tool="can"]')).toBeNull();
+    expect(pop.querySelectorAll('[data-egg]').length).toBe(7);
 
-  it('plays the pour-in, then loops between frames 2 and 3 while held', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    expect(canFrame(cursor)).toBe(1);
-    vi.advanceTimersByTime(90);
-    expect(canFrame(cursor)).toBe(2);
-    vi.advanceTimersByTime(90);
-    expect(canFrame(cursor)).toBe(3);
-    const seen: number[] = [];
-    for (let i = 0; i < 4; i++) {
-      vi.advanceTimersByTime(200);
-      seen.push(canFrame(cursor));
-    }
-    expect(seen).toEqual([2, 3, 2, 3]);
+    const frogBtn = pop.querySelector('[data-egg="frog"]') as HTMLButtonElement;
+    expect(frogBtn.disabled).toBe(false);
+    frogBtn.click();
+    expect(actions.some((a) => a.type === 'setEgg' && a.egg === 'frog')).toBe(true);
+
+    const canvas = ov.root.querySelector('canvas') as HTMLCanvasElement;
+    pointer('pointerdown', 220, 700, 1, canvas);
+    expect(actions.some((a) => a.type === 'placeEgg' && a.kind === 'frog')).toBe(true);
   });
 
-  it('returns to idle through [2, 1, 0] on release and leaves no timers', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    pointer('pointerup', 300, 600, 0);
-    expect(canFrame(cursor)).toBe(2);
-    vi.advanceTimersByTime(80);
-    expect(canFrame(cursor)).toBe(1);
-    vi.advanceTimersByTime(80);
-    expect(canFrame(cursor)).toBe(0);
-    vi.advanceTimersByTime(2000);
-    expect(canFrame(cursor)).toBe(0);
-    expectNoTimersLeft();
-  });
+  it('returns an animal to an egg when clicked with the hand without pulling grass, while scissors ignore animals', async () => {
+    const now = Date.now();
+    const s = stateWith('hand');
+    s.grassState.columns = s.grassState.columns.map(() => 0.8);
+    s.meadow.animals = [
+      { id: 'turtle-1', kind: 'turtle', x: 180, placedAt: now - 10_000, hatchedAt: now - 5_000 },
+    ];
+    const actions: Action[] = [];
+    const ov = mountOverlay({
+      css: '',
+      state: s,
+      reducedMotion: true,
+      openShadow: true,
+      onAction: (a) => actions.push(a),
+    });
+    mounted.push(ov);
+    const canvas = ov.root.querySelector('canvas') as HTMLCanvasElement;
 
-  it('clears the loop when released before the pour-in finishes', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(50);
-    pointer('pointerup', 300, 600, 0);
-    vi.advanceTimersByTime(2000);
-    expect(canFrame(cursor)).toBe(0);
-    expectNoTimersLeft();
-  });
+    // Click right on the turtle near the bottom of the 320x180 test canvas.
+    pointer('pointerdown', 180, 150, 1, canvas);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(actions).toEqual([{ type: 'pickupAnimal', id: 'turtle-1' }]);
 
-  it('clears the loop on pointercancel', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    pointer('pointercancel', 300, 600, 0);
-    vi.advanceTimersByTime(2000);
-    expect(canFrame(cursor)).toBe(0);
-    expectNoTimersLeft();
-  });
+    // Clicking empty grass with the hand still pulls grass.
+    pointer('pointerdown', 60, 150, 1, canvas);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(actions.some((a) => a.type === 'pull')).toBe(true);
 
-  it('clears the loop on Escape', () => {
-    const { cursor, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    pressEscape();
-    expect(cursor.hidden).toBe(true);
-    vi.advanceTimersByTime(2000);
-    expectNoTimersLeft();
-  });
-
-  it('clears the loop when the tool changes elsewhere', () => {
-    const { ov, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    ov.update(stateWith('scissors'));
-    vi.advanceTimersByTime(2000);
-    expectNoTimersLeft();
-  });
-
-  it('clears the loop on destroy', () => {
-    const { ov, canvas } = mount('can', false, false);
-    hold(canvas);
-    vi.advanceTimersByTime(1000);
-    ov.destroy();
-    // Let the short-lived water drop effects expire; a leaked loop would keep running.
-    vi.advanceTimersByTime(2000);
-    expectNoTimersLeft();
+    // Scissors never pick up animals.
+    actions.length = 0;
+    const s2 = stateWith('scissors');
+    s2.meadow.animals = [
+      { id: 'frog-1', kind: 'frog', x: 180, placedAt: now - 10_000, hatchedAt: now - 5_000 },
+    ];
+    ov.update(s2);
+    pointer('pointerdown', 180, 150, 1, canvas);
+    expect(actions.some((a) => a.type === 'pickupAnimal')).toBe(false);
   });
 });

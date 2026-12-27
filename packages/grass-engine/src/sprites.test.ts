@@ -1,11 +1,12 @@
+import { ANIMAL_KINDS } from '@ttg/core';
 import { describe, expect, it } from 'vitest';
+import { ANIMAL_PALETTE, ANIMAL_SPRITES, type AnimalFrame } from './animal-sprites';
 import { TOOL_META, TOOL_PALETTE, TOOL_SPRITES, UI_PALETTE, UI_SPRITES } from './sprite-data';
 
 describe('tool sprites', () => {
   const expected: Record<string, number> = {
     scissors: 4,
     hand: 4,
-    can: 4,
     off: 1,
   };
 
@@ -31,17 +32,17 @@ describe('tool sprites', () => {
         }
       }
     }
+    expect(TOOL_SPRITES.can).toBeUndefined();
+    expect(TOOL_SPRITES.seed).toBeUndefined();
   });
 
   it('maps every non-transparent tool pixel to a valid palette color', () => {
     const hex = /^#[0-9a-f]{6}$/i;
     for (const [name, frames] of Object.entries(TOOL_SPRITES)) {
-      const allowDynamic = name === 'seed' || name === 'seedDrop';
       for (const grid of frames) {
         for (const row of grid) {
           for (const ch of row) {
             if (ch === '.') continue;
-            if (allowDynamic && (ch === 'P' || ch === 'C')) continue;
             expect(TOOL_PALETTE[ch], `missing TOOL_PALETTE[${ch}] in ${name}`).toMatch(hex);
           }
         }
@@ -49,12 +50,34 @@ describe('tool sprites', () => {
     }
   });
 
-  it('keeps non-tool and UI sprites untouched', () => {
-    expect(TOOL_SPRITES.seed[0]).toHaveLength(8);
-    expect(TOOL_SPRITES.seed[0][0]).toHaveLength(8);
-    expect(TOOL_META.seed.w).toBe(8);
-    expect(TOOL_META.seed.h).toBe(8);
+  it('keeps UI sprites intact and drops removed flower/watering sprites', () => {
     expect(UI_SPRITES.tuft.length).toBeGreaterThan(0);
     expect(Object.keys(UI_PALETTE).length).toBeGreaterThan(0);
+    expect(UI_SPRITES.canTilt).toBeUndefined();
+    expect(UI_SPRITES['plant-bloom']).toBeUndefined();
+  });
+});
+
+describe('animal sprites', () => {
+  const frames: AnimalFrame[] = ['egg', 'idle', 'blink', 'move', 'action'];
+
+  it('defines all seven animals with egg and four animation frames', () => {
+    const hex = /^#[0-9a-f]{6}$/i;
+    expect(Object.keys(ANIMAL_SPRITES)).toEqual([...ANIMAL_KINDS]);
+    for (const kind of ANIMAL_KINDS) {
+      for (const frame of frames) {
+        const grid = ANIMAL_SPRITES[kind][frame];
+        expect(grid.length, `empty grid for ${kind}:${frame}`).toBeGreaterThanOrEqual(8);
+        const w = grid[0].length;
+        expect(w).toBeGreaterThanOrEqual(8);
+        for (const row of grid) {
+          expect(row.length).toBe(w);
+          for (const ch of row) {
+            if (ch === '.') continue;
+            expect(ANIMAL_PALETTE[ch], `missing ANIMAL_PALETTE[${ch}] in ${kind}:${frame}`).toMatch(hex);
+          }
+        }
+      }
+    }
   });
 });
