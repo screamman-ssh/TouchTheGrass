@@ -59,7 +59,7 @@ describe('tool sprites', () => {
 });
 
 describe('animal sprites', () => {
-  const frames: AnimalFrame[] = ['egg', 'idle', 'blink', 'move', 'action'];
+  const frames: Exclude<AnimalFrame, 'peck' | 'nibble'>[] = ['egg', 'idle', 'blink', 'move', 'action'];
 
   it('defines all seven animals with egg and four animation frames', () => {
     const hex = /^#[0-9a-f]{6}$/i;

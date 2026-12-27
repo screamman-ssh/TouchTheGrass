@@ -1,8 +1,13 @@
 import type { AnimalKind } from '@ttg/core';
-import { ANIMAL_PALETTE, ANIMAL_SPRITES, type AnimalFrame } from './animal-sprites';
+import {
+  ANIMAL_INTERACTION_SPRITES,
+  ANIMAL_PALETTE,
+  ANIMAL_SPRITES,
+  type AnimalFrame,
+} from './animal-sprites';
 import { TOOL_META, TOOL_PALETTE, TOOL_SPRITES, UI_PALETTE, UI_SPRITES } from './sprite-data';
 
-export { ANIMAL_PALETTE, ANIMAL_SPRITES, TOOL_META, TOOL_SPRITES, UI_SPRITES };
+export { ANIMAL_INTERACTION_SPRITES, ANIMAL_PALETTE, ANIMAL_SPRITES, TOOL_META, TOOL_SPRITES, UI_SPRITES };
 export type { AnimalFrame };
 export type ToolSprite = keyof typeof TOOL_SPRITES;
 
@@ -53,13 +58,21 @@ export function uiSprite(name: string, opts: { scale?: number } = {}): HTMLCanva
   return gridCanvas(grid, UI_PALETTE, opts.scale ?? 3);
 }
 
+// Resolve a base or interaction sprite, falling back to the idle pose.
+function animalGrid(kind: AnimalKind, frame: AnimalFrame): string[] | undefined {
+  if (frame === 'peck' || frame === 'nibble') {
+    return ANIMAL_INTERACTION_SPRITES[kind]?.[frame] ?? ANIMAL_SPRITES[kind]?.idle;
+  }
+  return ANIMAL_SPRITES[kind]?.[frame];
+}
+
 // Render an animal or egg sprite frame.
 export function animalSprite(
   kind: AnimalKind,
   frame: AnimalFrame = 'egg',
   opts: { scale?: number } = {},
 ): HTMLCanvasElement {
-  const grid = ANIMAL_SPRITES[kind]?.[frame];
+  const grid = animalGrid(kind, frame);
   if (!grid) throw new Error(`no animal sprite ${kind}:${frame}`);
   return gridCanvas(grid, ANIMAL_PALETTE, opts.scale ?? 6);
 }
@@ -84,7 +97,7 @@ export function animalPixels(kind: AnimalKind, frame: AnimalFrame) {
   const key = `${kind}:${frame}`;
   let hit = animalCache.get(key);
   if (hit) return hit;
-  const g = pad(ANIMAL_SPRITES[kind][frame]);
+  const g = pad(animalGrid(kind, frame)!);
   const px = g.flatMap((row) =>
     [...row].map((ch) => (ANIMAL_PALETTE[ch] ? hexRgba(ANIMAL_PALETTE[ch]) : null)),
   );

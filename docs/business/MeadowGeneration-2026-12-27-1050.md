@@ -18,3 +18,11 @@ Touch The Grass grows a shared pixel-art meadow across your browser tabs on the 
 - Placing an egg in the meadow makes it wobble and hatch into a wandering animal that persists across reloads (up to 24 animals in the meadow).
 - Each animal is randomly placed either behind or in front of the long grass. It keeps that layer while moving and after reloads. Animals behind the grass remain partly visible and can still be picked up with the hand tool.
 - Clicking an animal or the small area immediately around it with the hand tool returns it to an unplaced egg of the same species without removing the grass underneath. Scissors always leave animals alone.
+
+## Animal Interactions
+- All animals part the grass as they pass, and the grass springs back afterward.
+- Rabbits and turtles occasionally nibble the tips of grass. The tips grow back within a few seconds; saved grass and flowers are not eaten.
+- Chickens and ducklings pause to peck at the ground.
+- Frogs and snails visit flowers to sniff them, and hedgehogs rest beside flowers.
+- When nearby grass is cut or pulled, frogs, chickens, ducklings, and rabbits move a short distance away. Turtles and snails hide, and hedgehogs curl up, before returning to normal. The hand tool can still pick up any animal and return it to an egg.
+- These interactions are occasional, keep each animal in its existing layer, and stop when reduced motion is enabled.

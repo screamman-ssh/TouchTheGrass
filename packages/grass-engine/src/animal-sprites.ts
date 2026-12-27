@@ -1,6 +1,6 @@
 import type { AnimalKind } from '@ttg/core';
 
-export type AnimalFrame = 'egg' | 'idle' | 'blink' | 'move' | 'action';
+export type AnimalFrame = 'egg' | 'idle' | 'blink' | 'move' | 'action' | 'peck' | 'nibble';
 
 // Crisp pixel palette for the seven meadow animals and their eggs.
 export const ANIMAL_PALETTE: Record<string, string> = {
@@ -54,7 +54,7 @@ export const ANIMAL_PALETTE: Record<string, string> = {
 };
 
 // Grids per animal: egg, idle, blink/ear_twitch/wave, move (hop/walk/waddle/glide), action (crouch/flap/hide/curl).
-export const ANIMAL_SPRITES: Record<AnimalKind, Record<AnimalFrame, string[]>> = {
+export const ANIMAL_SPRITES: Record<AnimalKind, Record<Exclude<AnimalFrame, 'peck' | 'nibble'>, string[]>> = {
   frog: {
     egg: ['.FF.', 'FWGF', 'FGGF', 'FGfF', '.FF.'],
     idle: ['.FF.FF..', 'FW0FW0F.', 'FGGGGGGF', 'FGGFFFFF', 'FgFggggF', 'FF.FF.FF'],
@@ -204,3 +204,26 @@ export const ANIMAL_SPRITES: Record<AnimalKind, Record<AnimalFrame, string[]>> =
     action: ['..k.k.k.', '.khkhkhk', 'khHhHhHk', '.kHHkHHk', 'khHhHhtk', '.kHHhHHk', '..kkkk..'],
   },
 };
+
+// Lowered heads for pecking birds and nibbling turtles.
+export const ANIMAL_INTERACTION_SPRITES: Partial<Record<AnimalKind, Partial<Record<AnimalFrame, string[]>>>> =
+  {
+    chicken: {
+      peck: ['M...rr...', 'Mc.MccM..', 'MccMc0oo.', 'McmcccrM.', '.MccccCM.', '..MMMMMM.', '...o..o..'],
+    },
+    duckling: {
+      peck: [
+        'd.........',
+        'd....ddd..',
+        'dy..dyyYd.',
+        'dyYYdYY0d.',
+        '.dYYYYYYoo',
+        '..dYYYYYd.',
+        '...ddddd..',
+        '....o..o..',
+      ],
+    },
+    turtle: {
+      nibble: ['..EEEE....', '.ElLLLE...', 'ELLeLLE...', 'ELLLLLLFF.', '.EEEEEEFG0', '..F...F.FF'],
+    },
+  };
