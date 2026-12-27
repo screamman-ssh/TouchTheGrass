@@ -1,15 +1,19 @@
 ---
-import { tool, ui } from '../lib/tuft';
+import type { AnimalKind } from '@ttg/core';
+import type { AnimalFrame } from '@ttg/grass-engine';
+import { animal, tool, ui } from '../lib/tuft';
 interface Props {
   name: string;
   s?: number;
   frame?: number;
-  set?: 'ui' | 'tool';
+  animalFrame?: AnimalFrame;
+  set?: 'ui' | 'tool' | 'animal';
   class?: string;
   style?: string;
 }
-const { name, s = 3, frame = 0, set = 'ui', class: cls = '', style = '' } = Astro.props;
-const spr = set === 'ui' ? ui(name) : tool(name, frame);
+const { name, s = 3, frame = 0, animalFrame = 'egg', set = 'ui', class: cls = '', style = '' } = Astro.props;
+const spr =
+  set === 'ui' ? ui(name) : set === 'animal' ? animal(name as AnimalKind, animalFrame) : tool(name, frame);
 ---
 
 <img

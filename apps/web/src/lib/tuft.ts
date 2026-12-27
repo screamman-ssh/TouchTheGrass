@@ -1,5 +1,13 @@
 // Pixel sprites rendered at build time as inline SVG data URIs (no client JS needed for static art).
-import { TOOL_PALETTE, TOOL_SPRITES, UI_PALETTE, UI_SPRITES } from '@ttg/grass-engine/sprite-data';
+import type { AnimalKind } from '@ttg/core';
+import {
+  ANIMAL_PALETTE,
+  ANIMAL_SPRITES,
+  TOOL_SPRITES,
+  UI_SPRITES,
+  type AnimalFrame,
+} from '@ttg/grass-engine';
+import { TOOL_PALETTE, UI_PALETTE } from '@ttg/grass-engine/sprite-data';
 
 export function pixelSvg(grid: string[], palette: Record<string, string>): string {
   const w = Math.max(...grid.map((r) => r.length));
@@ -25,6 +33,10 @@ export const ui = (name: string) => {
 export const tool = (name: string, frame = 0) => {
   const g = TOOL_SPRITES[name][frame];
   return { src: pixelSvg(g, TOOL_PALETTE), w: Math.max(...g.map((r) => r.length)), h: g.length };
+};
+export const animal = (kind: AnimalKind, frame: AnimalFrame = 'egg') => {
+  const g = ANIMAL_SPRITES[kind][frame];
+  return { src: pixelSvg(g, ANIMAL_PALETTE), w: Math.max(...g.map((r) => r.length)), h: g.length };
 };
 
 export default ui('tuft').src;
