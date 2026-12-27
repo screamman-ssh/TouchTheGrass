@@ -5,7 +5,7 @@ const en = {
   'hero.h1a': 'Take a break.',
   'hero.h1b': 'Touch the grass.',
   'hero.lead':
-    'Grass that grows while you doomscroll, so you know when to go touch the real thing. Mow it, pull it, hatch meadow animals.',
+    'Grow grasses, ferns, and wildflowers as you doomscroll, and hatch tiny animals. A gentle reminder to go touch the real thing.',
   'hero.chrome': 'Chrome &amp; Edge (.zip)',
   'hero.firefox': 'Firefox (.zip)',
   'hero.ver': 'Chrome Web Store for Chrome and Edge · Firefox zip from GitHub Releases · works offline',
@@ -55,7 +55,8 @@ type Key = keyof typeof en;
 const th: Record<Key, string> = {
   'hero.h1a': 'พักสักหน่อย',
   'hero.h1b': 'ไปสัมผัสหญ้ากัน',
-  'hero.lead': 'หญ้าที่งอกตอนคุณเลื่อนเพจไม่หยุด ให้รู้ว่าถึงเวลาออกไปสัมผัสหญ้าจริงแล้ว ตัด ถอน ฟักไข่สัตว์ตัวจิ๋วได้',
+  'hero.lead':
+    'ทุ่งหญ้า เฟิร์น และดอกไม้ป่านานาชนิดที่งอกขณะคุณเลื่อนเพจไม่หยุด พร้อมฟักสัตว์ตัวจิ๋ว คอยเตือนเบาๆ ให้ออกไปสัมผัสหญ้าจริง',
   'hero.chrome': 'Chrome และ Edge (.zip)',
   'hero.firefox': 'Firefox (.zip)',
   'hero.ver':
