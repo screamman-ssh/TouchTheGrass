@@ -138,6 +138,7 @@
       <Grass
         columns={state.grassState.columns}
         seed={state.grassState.seed ?? 21}
+        ecology={state.grassState.ecology}
         fade={0.35}
         flowerEvery={14}
         bees={1}

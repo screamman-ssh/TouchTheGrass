@@ -180,6 +180,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   const engine = createGrass(canvas, {
     columns: state.grassState.columns,
     seed: state.grassState.seed ?? 21,
+    ecology: state.grassState.ecology,
     fade: 0.5,
     flowerEvery: 26,
     pointer: 'window',
@@ -934,6 +935,7 @@ ${extra}
       // Keep un-acked local cuts (engine min-merges) and optimistic plants so a
       // stale storage echo cannot hide work already shown on this tab.
       engine.setColumns(next.grassState.columns);
+      if (next.grassState.ecology !== prev.grassState.ecology) engine.setEcology(next.grassState.ecology);
       let garden = next.garden;
       if (pendingPlants.size) {
         for (const [id, kind] of [...pendingPlants]) {

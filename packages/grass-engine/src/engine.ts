@@ -1,46 +1,38 @@
-/**
- * TouchTheGrass grass engine — Canvas 2D, low-res ImageData world buffer (1 world px = PIXEL CSS px),
- * imageSmoothingEnabled = false. Ported from the portfolio-site GrassOverlay and extended so the grass
- * grows from a ground strip to the full viewport, driven by a stored column height field.
- */
 import {
   COLUMN_CSS_PX,
-  FLOWER_KINDS,
   MOW_FLOOR,
   heightFromWorldY,
   type FlowerKind,
+  type MeadowEcology,
   type PlotStatus,
   type WindSpeed,
 } from '@ttg/core';
-import { layoutBees, layoutBlades, layoutWildflowers } from './layout';
+import {
+  layoutBees,
+  layoutBlades,
+  layoutWildflowers,
+  type BladeLayout,
+  type WildflowerLayout,
+} from './layout';
 import { PIXEL, springStep, targetPose, windAt } from './physics';
+import {
+  FLOWER_RECIPES,
+  GRASS_TONES,
+  PLANT_COLORS,
+  grassTopPixels,
+  wildflowerHeadPixels,
+  type RGBA,
+} from './plants';
 import { hexRgba, plantPixels } from './sprites';
 import { bladeProgress, hash01 } from './vary';
 
-type RGBA = [number, number, number, number];
 const DIRT_H = 2;
 const COL_WORLD = COLUMN_CSS_PX / PIXEL;
 
-const DAY = [
-  { base: hexRgba('#1a4a24'), mid: hexRgba('#2f7a38'), tip: hexRgba('#6ec848') },
-  { base: hexRgba('#145028'), mid: hexRgba('#3a9848'), tip: hexRgba('#7ed45a') },
-  { base: hexRgba('#1c5c2c'), mid: hexRgba('#48a838'), tip: hexRgba('#8ae05e') },
-];
-const ROOT = hexRgba('#145028');
-const BLOOM = FLOWER_KINDS.map((k, i) => {
-  const c = {
-    poppy: ['#e05040', '#ffd24a'],
-    daisy: ['#fff4b0', '#e05040'],
-    cornflower: ['#7eb4f0', '#ffd24a'],
-    cosmos: ['#e878c0', '#fff4b0'],
-    marigold: ['#ffd24a', '#e05040', '#fff4b0'],
-    lavender: ['#c070f0', '#ffd24a'],
-    clover: ['#48a838', '#ffd24a', '#e05040'],
-  }[k];
-  return { petal: hexRgba(c[0]), center: hexRgba(c[1]), accent: c[2] ? hexRgba(c[2]) : null, i };
-});
-const STEM = hexRgba('#145028');
-const STEM_TIP = hexRgba('#2a9040');
+const DAY = GRASS_TONES;
+const ROOT = PLANT_COLORS.root;
+const STEM = PLANT_COLORS.stem;
+const STEM_TIP = PLANT_COLORS.stemTip;
 const BEE_BODY = hexRgba('#ffd24a');
 const BEE_STRIPE = hexRgba('#2a2418');
 const BEE_WING = hexRgba('#fff4b0');
@@ -54,7 +46,6 @@ export type EngineMode = 'browse' | 'scissors' | 'hand' | 'can' | 'plant';
 
 export interface OverlayPlot {
   id: number;
-  /** World-x of the plot centre, in world pixels from the left edge (1 world px = PIXEL CSS px). */
   x: number;
   kind: FlowerKind | null;
   stage: 'seed' | 'sprout' | 'bloom';
@@ -62,23 +53,19 @@ export interface OverlayPlot {
 }
 
 export interface GrassOptions {
-  /** Height field 0..1 per column. */
   columns?: number[];
-  /** Used when `columns` is not given: a uniform height. */
   coverage?: number;
   seed?: number;
+  ecology?: MeadowEcology;
   flowerEvery?: number;
   bees?: number;
   wind?: boolean;
-  /** Sway speed from settings. Off is still. Ignored when `wind` is false. */
   windSpeed?: WindSpeed;
   fade?: number;
   reducedMotion?: boolean;
-  /** 'window' tracks the pointer on window (works while the canvas ignores clicks). */
   pointer?: 'window' | { x: number; y: number } | null;
   plots?: OverlayPlot[];
   mode?: EngineMode;
-  /** Draw a single static frame (previews). */
   still?: boolean;
   onMow?: (from: number, to: number, height: number) => void;
   onPull?: (center: number, radius: number) => void;
@@ -86,22 +73,11 @@ export interface GrassOptions {
   onPlant?: (plotId: number) => void;
 }
 
-interface Blade {
-  x: number;
-  u: number;
-  side: number;
-  tone: number;
-  phase: number;
+interface Blade extends BladeLayout {
   lean: number;
   flat: number;
-  delay: number;
-  power: number;
 }
-interface WildFlower {
-  x: number;
-  kind: number;
-  u: number;
-  phase: number;
+interface WildFlower extends WildflowerLayout {
   lean: number;
   flat: number;
 }
@@ -125,14 +101,13 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export interface GrassEngine {
   setColumns(columns: number[]): void;
+  setEcology(ecology?: MeadowEcology): void;
   setPlots(plots: OverlayPlot[]): void;
   setMode(mode: EngineMode): void;
   setPointer(cssX: number | null, cssY?: number): void;
   setReducedMotion(r: boolean): void;
   setWind(wind: WindSpeed): void;
-  /** Current height field (copy). */
   getColumns(): number[];
-  /** Tool gestures, in CSS px relative to the canvas. */
   mowAt(cssX: number, cssY: number, prevCssX?: number): void;
   pullAt(cssX: number): void;
   waterAt(cssX: number, cssY: number): number | null;
@@ -144,8 +119,11 @@ export interface GrassEngine {
   readonly size: { w: number; h: number };
 }
 
+/** Create an interactive low-res pixel grass meadow engine on a 2D canvas. */
 export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {}): GrassEngine {
-  const o: Required<Omit<GrassOptions, 'onMow' | 'onPull' | 'onWater' | 'onPlant' | 'pointer' | 'columns'>> &
+  const o: Required<
+    Omit<GrassOptions, 'onMow' | 'onPull' | 'onWater' | 'onPlant' | 'pointer' | 'columns' | 'ecology'>
+  > &
     GrassOptions = {
     coverage: 0.5,
     seed: 11,
@@ -162,8 +140,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   };
   let reduced = o.reducedMotion;
   let windSpeed: WindSpeed = o.windSpeed ?? 'gentle';
+  let ecology: MeadowEcology | undefined = o.ecology;
   let columns: number[] = o.columns ?? new Array(64).fill(o.coverage);
-  // Columns we cut/pulled locally, not yet acknowledged by a storage snapshot.
   let dirty = new Uint8Array(columns.length);
   const ctx = canvas.getContext('2d', { alpha: true, desynchronized: true })!;
   canvas.style.imageRendering = 'pixelated';
@@ -197,7 +175,6 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       px[i + 3] = 255;
       return;
     }
-    // simple "over" blend so faded tips mix with blades behind them
     const da = px[i + 3] / 255;
     const sa = alpha / 255;
     const oa = sa + da * (1 - sa);
@@ -214,6 +191,11 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     return columns[i];
   }
 
+  function rebuildPlants() {
+    blades = layoutBlades(W, o.seed, ecology).map((b) => ({ ...b, lean: 0, flat: 0 }));
+    flowers = layoutWildflowers(W, o.seed, o.flowerEvery, ecology).map((f) => ({ ...f, lean: 0, flat: 0 }));
+  }
+
   function build() {
     const r = canvas.getBoundingClientRect();
     W = Math.max(8, Math.ceil((r.width || canvas.clientWidth || 320) / PIXEL));
@@ -223,15 +205,15 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     ctx.imageSmoothingEnabled = false;
     img = ctx.createImageData(W, H);
     px = img.data;
-    blades = layoutBlades(W, o.seed).map((b) => ({ ...b, lean: 0, flat: 0 }));
-    flowers = layoutWildflowers(W, o.seed, o.flowerEvery).map((f) => ({ ...f, lean: 0, flat: 0 }));
+    rebuildPlants();
     bees = layoutBees(W, o.seed, o.bees);
   }
 
-  /** Blade height in world px. Young grass is even; as it grows a short meadow, a mid layer and a few
-   * tall reeds split out so the upper half stays mostly see-through. */
+  /** Compute blade height in world px using per-blade growth curve and species scale. */
   function bladeH(b: Blade) {
-    const c = bladeProgress(colH(b.x), b);
+    const cov = colH(b.x);
+    if (b.kind === 'moss') return cov <= 0.03 ? 0 : cov < 0.15 ? 2 : 3;
+    const c = bladeProgress(cov, b);
     if (c <= 0.003) return 0;
     const u = b.u;
     const even = 0.45 + 0.55 * (1 - u);
@@ -240,13 +222,20 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     else if (u < 0.17) tall = 0.32 + 0.38 * (1 - (u - 0.05) / 0.12);
     else tall = 0.08 + 0.24 * Math.pow(1 - (u - 0.17) / 0.83, 1.2);
     const m = clamp(c * 1.7 - 0.25, 0, 1);
-    const hf = even + (tall - even) * m;
-    return Math.max(c <= MOW_FLOOR + 0.001 ? 2 : 3, Math.round(hf * c * (H - DIRT_H) * 0.98));
+    const hf = (even + (tall - even) * m) * b.heightScale;
+    const raw = Math.round(hf * c * (H - DIRT_H) * 0.96);
+    const maxH = H - DIRT_H - 1;
+    return clamp(Math.max(c <= MOW_FLOOR + 0.001 ? 2 : 3, raw), 0, maxH);
   }
+
+  /** Compute wildflower stem height in world px from species recipe and local coverage. */
   function flowerStem(f: WildFlower) {
+    const recipe = FLOWER_RECIPES[f.kind] ?? FLOWER_RECIPES[0];
     const c = colH(f.x);
-    if (c < 0.18) return 0;
-    return Math.max(7, Math.round((0.28 + 0.6 * f.u) * Math.max(c * H, 12)));
+    if (c < recipe.minCoverage) return 0;
+    const frac = recipe.minHeight + (recipe.maxHeight - recipe.minHeight) * f.u;
+    const raw = Math.round(frac * f.heightScale * Math.max(c * (H - DIRT_H), 12));
+    return clamp(Math.max(5, raw), 5, Math.max(5, H - DIRT_H - 4));
   }
 
   function step(n = 1) {
@@ -283,7 +272,6 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   function drawPlots() {
     for (const p of o.plots) {
       const cx = Math.round(p.x);
-      // plot marker: small darker soil specks in the strip (sun-coloured when it is a planting target)
       const target = o.mode === 'plant' && (p.status === 'empty' || p.status === 'lost');
       const speck = target ? SUN_DARK : DIRT[0];
       put(cx - 1, H - 1, speck);
@@ -301,7 +289,6 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
           if (c) put(ox + x + (y < spr.h * 0.5 ? sway : 0), oy + y, c);
         }
       if (p.status === 'thirsty' || p.status === 'wilted') {
-        // thirsty marker: a small water drop above the plant (text labels live in the garden view)
         const ty = oy - 5;
         put(cx, ty, WATER_DARK);
         put(cx - 1, ty + 1, WATER_DARK);
@@ -315,64 +302,165 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     }
   }
 
-  function draw() {
-    px.fill(0);
-    for (const b of blades) {
-      const hh = bladeH(b);
-      if (!hh) continue;
-      const cols = DAY[b.tone];
+  function drawStalk(
+    x0: number,
+    hh: number,
+    side: number,
+    curve: number,
+    cols: (typeof DAY)[number],
+    w: number,
+    lean: number,
+    flat: number,
+  ): number {
+    const big = clamp(hh / (H * 0.5), 0, 1);
+    const wsc = 1 + Math.min(hh, 90) / 24;
+    const away = lean === 0 ? 0 : Math.sign(lean);
+    let tipX = x0;
+    for (let k = 0; k < hh; k++) {
+      const y = H - 1 - k;
+      const t = hh > 1 ? k / (hh - 1) : 0;
+      const bp = bump(y);
+      const off =
+        side * Math.round(t * t * curve) +
+        Math.round(w * Math.pow(t, 1.5) * wsc) +
+        Math.round(lean * bp) +
+        Math.round(away * flat * 2.6 * bp);
+      tipX = x0 + off;
+      let c = k < 2 ? ROOT : t < 0.34 ? cols.base : hh - k <= 2 ? cols.tip : cols.mid;
+      if (hh - k <= 2 && hh > 5) c = cols.tip;
+      put(tipX, y, c, 255 * (1 - o.fade * Math.pow(t, 1.2) * big));
+    }
+    return tipX;
+  }
+
+  function drawBlade(b: Blade) {
+    const hh = bladeH(b);
+    if (!hh) return;
+    const cols = DAY[b.tone % DAY.length];
+
+    if (b.kind === 'moss') {
+      const baseY = H - DIRT_H;
+      put(b.x - 1, baseY, PLANT_COLORS.mossDark);
+      put(b.x, baseY, PLANT_COLORS.mossMid);
+      put(b.x + 1, baseY, PLANT_COLORS.mossDark);
+      put(b.x, baseY - 1, PLANT_COLORS.mossLight);
+      if (hh >= 3) put(b.x + b.side, baseY - 1, PLANT_COLORS.mossMid);
+      return;
+    }
+
+    const w = wind(b.phase);
+
+    if (b.kind === 'fescue') {
+      drawStalk(b.x, hh, 0, 0.3, cols, w, b.lean, b.flat);
+      if (hh > 3) {
+        drawStalk(b.x, Math.max(3, hh - 1), -1, b.curve + 0.8, cols, w, b.lean, b.flat);
+        drawStalk(b.x, Math.max(3, hh - 2), 1, b.curve + 0.8, cols, w, b.lean, b.flat);
+      }
+      return;
+    }
+
+    if (b.kind === 'sedge') {
+      drawStalk(b.x, hh, b.side, b.curve, cols, w, b.lean, b.flat);
+      if (hh > 5) {
+        drawStalk(b.x, Math.max(4, Math.round(hh * 0.78)), -b.side, b.curve * 0.85, cols, w, b.lean, b.flat);
+      }
+      return;
+    }
+
+    if (b.kind === 'fern') {
       const big = clamp(hh / (H * 0.5), 0, 1);
       const wsc = 1 + Math.min(hh, 90) / 24;
-      const w = wind(b.phase);
       const away = b.lean === 0 ? 0 : Math.sign(b.lean);
       for (let k = 0; k < hh; k++) {
         const y = H - 1 - k;
         const t = hh > 1 ? k / (hh - 1) : 0;
         const bp = bump(y);
         const off =
-          b.side * Math.round(t * t * 1.7) +
+          b.side * Math.round(t * t * b.curve) +
           Math.round(w * Math.pow(t, 1.5) * wsc) +
           Math.round(b.lean * bp) +
           Math.round(away * b.flat * 2.6 * bp);
-        let c = k < 2 ? ROOT : t < 0.34 ? cols.base : hh - k <= 2 ? cols.tip : cols.mid;
-        if (hh - k <= 2 && hh > 5) c = cols.tip;
-        put(b.x + off, y, c, 255 * (1 - o.fade * Math.pow(t, 1.2) * big));
+        const cx = b.x + off;
+        const alpha = 255 * (1 - o.fade * Math.pow(t, 1.2) * big);
+        put(cx, y, k < 2 ? ROOT : t > 0.75 ? cols.tip : cols.base, alpha);
+        if (k >= 3 && k < hh - 1 && (k & 1) === 1) {
+          const span = Math.max(1, Math.round((1 - t * 0.85) * 3));
+          for (let d = 1; d <= span; d++) {
+            const pc = d === span ? cols.tip : cols.mid;
+            put(cx - d, y - (d > 1 ? 1 : 0), pc, alpha);
+            put(cx + d, y - (d > 1 ? 1 : 0), pc, alpha);
+          }
+        }
+      }
+      return;
+    }
+
+    const tipX = drawStalk(b.x, hh, b.side, b.curve, cols, w, b.lean, b.flat);
+    if (b.kind === 'reed' && hh >= 14) {
+      const top = grassTopPixels('reed', b.side);
+      const hy = H - 1 - hh + 2;
+      for (const pxOff of top) put(tipX + pxOff.dx, hy + pxOff.dy, pxOff.c);
+    } else if (b.kind === 'foxtail' && hh >= 8) {
+      const top = grassTopPixels('foxtail', b.side);
+      const hy = H - 1 - hh + 1;
+      for (const pxOff of top) put(tipX + pxOff.dx, hy + pxOff.dy, pxOff.c);
+    } else if (b.kind === 'wildOats' && hh >= 10) {
+      const top = grassTopPixels('wildOats', b.side);
+      const hy = H - 1 - hh + 1;
+      for (const pxOff of top) put(tipX + pxOff.dx, hy + pxOff.dy, pxOff.c);
+    }
+  }
+
+  function drawFlower(f: WildFlower) {
+    const st = flowerStem(f);
+    if (!st) return;
+    const recipe = FLOWER_RECIPES[f.kind] ?? FLOWER_RECIPES[0];
+    const w2 = wind(f.phase);
+    const branchK = f.branch < recipe.branchChance && st >= 12 ? Math.round(st * 0.58) : -1;
+    let lastX = f.x;
+
+    for (let k = 0; k < st; k++) {
+      const yy = H - 1 - k;
+      const tt = k / st;
+      const bp = bump(yy);
+      const off =
+        f.side * Math.round(tt * tt * recipe.curve * f.curve) +
+        Math.round(w2 * Math.pow(tt, 1.5) * (1 + st / 24)) +
+        Math.round(f.lean * bp) +
+        (f.lean ? Math.round(Math.sign(f.lean) * f.flat * 2.6 * bp) : 0);
+      lastX = f.x + off;
+      put(lastX, yy, k < 2 ? ROOT : tt > 0.7 ? STEM_TIP : STEM);
+
+      if (k === Math.round(st * 0.35) && (f.kind === 7 || f.kind === 12 || f.kind === 13)) {
+        put(lastX + f.side, yy - 1, STEM_TIP);
+        put(lastX - f.side, yy, STEM);
+      } else if (k === st >> 1 && f.kind % 2 === 0) {
+        put(lastX + f.side, yy - 1, STEM_TIP);
+      }
+
+      if (k === branchK) {
+        const bs = -f.side;
+        put(lastX + bs, yy - 1, STEM_TIP);
+        put(lastX + bs * 2, yy - 2, STEM_TIP);
+        put(lastX + bs * 2, yy - 3, recipe.budColor);
+        put(lastX + bs * 3, yy - 3, recipe.budColor);
       }
     }
-    for (const f of flowers) {
-      const st = flowerStem(f);
-      if (!st) continue;
-      const bl = BLOOM[f.kind];
-      const w2 = wind(f.phase);
-      let lastX = f.x;
-      for (let k = 0; k < st; k++) {
-        const yy = H - 1 - k;
-        const tt = k / st;
-        const bp = bump(yy);
-        const off =
-          Math.round(w2 * Math.pow(tt, 1.5) * (1 + st / 24)) +
-          Math.round(f.lean * bp) +
-          (f.lean ? Math.round(Math.sign(f.lean) * f.flat * 2.6 * bp) : 0);
-        lastX = f.x + off;
-        put(lastX, yy, k < 2 ? ROOT : tt > 0.7 ? STEM_TIP : STEM);
-        if (k === st >> 1 && f.kind % 2 === 0) put(lastX + 1, yy - 1, STEM_TIP);
-      }
-      const hy = H - 1 - st;
-      put(lastX, hy, bl.center);
-      put(lastX - 1, hy, bl.petal);
-      put(lastX + 1, hy, bl.petal);
-      put(lastX, hy - 1, bl.petal);
-      put(lastX, hy + 1, bl.petal);
-      if (bl.accent) {
-        put(lastX - 1, hy - 1, bl.accent);
-        put(lastX + 1, hy - 1, bl.accent);
-      }
-    }
+
+    const hy = H - 1 - st;
+    const head = wildflowerHeadPixels(f.kind, f.variant);
+    for (const pxOff of head) put(lastX + pxOff.dx, hy + pxOff.dy, pxOff.c);
+  }
+
+  function draw() {
+    px.fill(0);
+    for (const b of blades) drawBlade(b);
+    for (const f of flowers) drawFlower(f);
     drawDirt();
     drawPlots();
     for (const be of bees) {
       const by = H * be.base + (reduced ? 0 : Math.sin(tick * 0.06 + be.phase) * 3);
-      if (colH(be.x) < 0.25) continue; // bees only visit taller grass
+      if (colH(be.x) < 0.25) continue;
       const bx = be.x | 0;
       const fl = (tick >> 2) & 1;
       put(bx, by, BEE_STRIPE);
@@ -386,8 +474,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     ctx.putImageData(img, 0, 0);
   }
 
-  /** Footer dirt: always 1–2 world px. Bottom row soil (rare root fleck); the surface row mixes irregular
-   * grass tufts in varied greens with soil showing through, so it never reads as a flat bar. */
+  /** Footer dirt: always 1-2 world px with irregular grass tufts mixed into soil. */
   function drawDirt() {
     const seed = o.seed;
     const surface = (x: number): RGBA => {
@@ -423,9 +510,9 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   function frame() {
     raf = 0;
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) return; // resumes on visibilitychange
+    if (typeof document !== 'undefined' && document.hidden) return;
     const idle = performance.now() - lastPointerAt > 1500 && !parts.length;
-    skip = idle ? !skip : false; // wind-only scenes render at ~30 fps
+    skip = idle ? !skip : false;
     if (!skip) {
       step(1);
       draw();
@@ -436,7 +523,6 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     if (o.still) return parts.length > 0;
     if (!reduced && o.wind && windSpeed !== 'off') return true;
     if (parts.length) return true;
-    // reduced motion: keep going only while springs settle
     return blades.some((b) => b.lean !== 0 || b.flat !== 0) || ptr !== null;
   }
   function start() {
@@ -500,7 +586,6 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       if (next < columns[i]) dirty[i] = 1;
       columns[i] = next;
     }
-    // Paint in this pointer turn — don't wait for the storage round-trip or the next rAF.
     start();
     draw();
   }
@@ -514,7 +599,6 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     for (let i = 0; i < out.length; i++) {
       if (!dirty[i]) continue;
       out[i] = Math.min(out[i], columns[i]);
-      // Echo caught up (or another tab cut even shorter) — this column is acknowledged.
       if (out[i] <= columns[i] + 1e-6) dirty[i] = 0;
     }
     return out;
@@ -528,6 +612,16 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
         step(1);
         draw();
       }
+    },
+    setEcology(nextEcology) {
+      if (nextEcology === ecology) return;
+      ecology = nextEcology;
+      if (W > 0) {
+        rebuildPlants();
+        step(1);
+        draw();
+      }
+      start();
     },
     getColumns() {
       return columns.slice();
@@ -560,24 +654,22 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       const r = 4;
       const fromCss = Math.min(cssX, prevCssX ?? cssX) - r * PIXEL;
       const toCss = Math.max(cssX, prevCssX ?? cssX) + r * PIXEL;
-      const cut = heightFromWorldY(y, H, DIRT_H);
-      const tallest = colH(x);
-      setLocalColumnsCss(fromCss, toCss, cut);
-      if (tallest > cut + 0.01) {
-        const cutY = H - DIRT_H - cut * (H - DIRT_H);
-        spawn(3, x, cutY, DAY[1].tip, r * 2, -1.3, 0.12, 22);
+      const cut = Math.max(MOW_FLOOR, heightFromWorldY(y, H, DIRT_H));
+      const before = colH(x);
+      if (before > cut + 0.01) {
+        spawn(3, x, Math.min(H - 3, Math.max(2, y)), DAY[1].tip, 6, -1.6, 0.14, 22);
+        spawn(2, x, Math.min(H - 3, Math.max(2, y)), DAY[0].mid, 6, -1.2, 0.14, 20);
       }
+      setLocalColumnsCss(fromCss, toCss, cut);
       o.onMow?.(fromCss, toCss, cut);
     },
     pullAt(cssX) {
       const x = cssX / PIXEL;
-      const r = 6;
-      scars.push({ x: Math.round(x), r });
-      const fromCss = cssX - r * PIXEL;
-      const toCss = cssX + r * PIXEL;
-      setLocalColumnsCss(fromCss, toCss, 0);
-      spawn(10, x, H - 4, DAY[2].tip, r, -2.2, 0.16, 26);
-      spawn(5, x, H - 3, DIRT[1], r, -1.6, 0.16, 22);
+      const r = 4;
+      scars.push({ x, r });
+      spawn(5, x, H - 3, DIRT[1], 6, -1.8, 0.16, 22);
+      spawn(4, x, H - 5, DAY[0].mid, 6, -2.0, 0.14, 24);
+      setLocalColumnsCss(cssX - r * PIXEL, cssX + r * PIXEL, 0);
       o.onPull?.(cssX, r * PIXEL);
     },
     waterAt(cssX, cssY) {
