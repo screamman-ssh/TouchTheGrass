@@ -16,4 +16,5 @@ Touch The Grass grows a shared pixel-art meadow across your browser tabs on the 
 - Taking a break rewards an animal egg (either chosen by the user or picked automatically).
 - Seven tiny pixel animals are supported: Frog, Chicken, Duckling, Rabbit, Turtle, Snail, and Hedgehog. They and their eggs are small enough to sit among the grass.
 - Placing an egg in the meadow makes it wobble and hatch into a wandering animal that persists across reloads (up to 24 animals in the meadow).
+- Each animal is randomly placed either behind or in front of the long grass. It keeps that layer while moving and after reloads. Animals behind the grass remain partly visible and can still be picked up with the hand tool.
 - Clicking an animal or the small area immediately around it with the hand tool returns it to an unplaced egg of the same species without removing the grass underneath. Scissors always leave animals alone.

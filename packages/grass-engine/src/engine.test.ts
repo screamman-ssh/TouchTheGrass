@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ANIMAL_KINDS, initialEcology } from '@ttg/core';
+import { ANIMAL_KINDS, initialEcology, type MeadowAnimal } from '@ttg/core';
+import { syncActors } from './animals';
 import { createGrass, type GrassEngine } from './engine';
 
 function installDomStubs() {
@@ -175,5 +176,130 @@ describe('tiny animal hit testing', () => {
     expect(engine.animalAt(222, 170)).toBe('turtle');
     expect(engine.animalAt(232, 170)).toBe('frog');
     engine.destroy();
+  });
+});
+
+describe('animal depth among long grass', () => {
+  installDomStubs();
+
+  const now = Date.now();
+  const candidates: MeadowAnimal[] = Array.from({ length: 20 }, (_, i) => ({
+    id: 'chicken-' + (now + i * 1000) + '-0',
+    kind: 'chicken',
+    x: 200,
+    placedAt: now - 10_000,
+    hatchedAt: now - 5000,
+  }));
+  const layers = syncActors([], candidates, 128, now);
+  const behind = candidates[layers.findIndex((a) => a.behindGrass)];
+  const front = candidates[layers.findIndex((a) => !a.behindGrass)];
+
+  function scene(coverage: number) {
+    let data = new Uint8ClampedArray();
+    let width = 0;
+    let height = 0;
+    const canvas = fakeCanvas();
+    const ctx = {
+      imageSmoothingEnabled: false,
+      createImageData: (w: number, h: number) => {
+        width = w;
+        height = h;
+        data = new Uint8ClampedArray(w * h * 4);
+        return { data, width: w, height: h };
+      },
+      putImageData: () => {},
+    };
+    canvas.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
+    const engine = createGrass(canvas, {
+      coverage,
+      still: true,
+      reducedMotion: true,
+      pointer: null,
+      wind: false,
+      bees: 0,
+      flowerEvery: 0,
+    });
+    const render = (animals: MeadowAnimal[]) => {
+      engine.setAnimals([]);
+      engine.setAnimals(animals);
+      engine.redraw();
+      return data.slice();
+    };
+    const same = (a: Uint8ClampedArray, b: Uint8ClampedArray, x: number, y: number) => {
+      const i = (y * width + x) * 4;
+      return [0, 1, 2, 3].every((c) => a[i + c] === b[i + c]);
+    };
+    return { engine, render, same, size: () => ({ width, height }) };
+  }
+
+  it('draws some animals partly behind long grass and others in front', () => {
+    const s = scene(1);
+    const grass = s.render([]);
+    const { width, height } = s.size();
+    let covered = 0;
+    let visible = 0;
+
+    for (const kind of ANIMAL_KINDS) {
+      for (let x = 10; x < width - 10; x += 7) {
+        const b = { ...behind, kind, x: x * 5 };
+        const f = { ...front, kind, x: x * 5 };
+        const frontImage = s.render([f]);
+        const backImage = s.render([b]);
+        let animalVisible = 0;
+        for (let y = height - 16; y < height; y++) {
+          for (let px = x - 6; px <= x + 6; px++) {
+            if (!s.same(backImage, grass, px, y)) animalVisible++;
+            if (!s.same(backImage, frontImage, px, y)) {
+              expect(s.same(backImage, grass, px, y)).toBe(true);
+              covered++;
+            }
+          }
+        }
+        expect(animalVisible).toBeGreaterThan(0);
+        visible += animalVisible;
+        expect(s.engine.animalAt(x * 5 + 1, (height - 4) * 5 + 1)).toBe(b.id);
+      }
+    }
+    expect(covered).toBeGreaterThan(0);
+    expect(visible).toBeGreaterThan(covered);
+    s.engine.destroy();
+  });
+
+  it('shows background animals fully when the grass is short or removed', () => {
+    for (const coverage of [0, 0.03]) {
+      const s = scene(coverage);
+      expect(s.render([behind])).toEqual(s.render([front]));
+      s.engine.destroy();
+    }
+  });
+
+  it('picks up the foreground animal first and can pick up animals behind grass', () => {
+    const s = scene(1);
+    const grass = s.render([]);
+    const { width, height } = s.size();
+    let found = false;
+    for (let x = 10; x < width - 10 && !found; x++) {
+      const b = { ...behind, x: x * 5 };
+      const f = { ...front, x: x * 5 };
+      const backImage = s.render([b]);
+      const frontImage = s.render([f]);
+      for (let y = height - 12; y < height - 2 && !found; y++) {
+        for (let px = x - 4; px <= x + 4; px++) {
+          if (!s.same(backImage, frontImage, px, y) && s.same(backImage, grass, px, y)) {
+            const cssX = px * 5 + 1;
+            const cssY = y * 5 + 1;
+            s.render([f, b]);
+            expect(s.engine.animalAt(cssX, cssY)).toBe(f.id);
+            s.render([b]);
+            expect(s.engine.pickupAnimalAt(cssX, cssY)).toBe(b.id);
+            expect(s.engine.getColumns().every((c) => c === 1)).toBe(true);
+            found = true;
+            break;
+          }
+        }
+      }
+    }
+    expect(found).toBe(true);
+    s.engine.destroy();
   });
 });

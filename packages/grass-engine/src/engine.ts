@@ -28,6 +28,7 @@ import { animalPixels, hexRgba } from './sprites';
 import { bladeProgress, hash01 } from './vary';
 
 const DIRT_H = 2;
+const LONG_GRASS_H = 8;
 const COL_WORLD = COLUMN_CSS_PX / PIXEL;
 
 const DAY = GRASS_TONES;
@@ -139,6 +140,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   let H = 0;
   let img: ImageData;
   let px: Uint8ClampedArray;
+  let foregroundGrass = new Uint8Array(0);
+  let recordingGrass = false;
   let blades: Blade[] = [];
   let flowers: WildFlower[] = [];
   let bees: Bee[] = [];
@@ -156,6 +159,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     x |= 0;
     y |= 0;
     if (x < 0 || y < 0 || x >= W || y >= H) return;
+    if (recordingGrass) foregroundGrass[y * W + x] = 1;
     const i = (y * W + x) << 2;
     const alpha = a ?? c[3];
     if (alpha >= 255) {
@@ -195,6 +199,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     ctx.imageSmoothingEnabled = false;
     img = ctx.createImageData(W, H);
     px = img.data;
+    foregroundGrass = new Uint8Array(W * H);
     rebuildPlants();
     bees = layoutBees(W, o.seed, o.bees);
     actors = syncActors(actors, o.animals, W, Date.now());
@@ -269,8 +274,9 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   const bump = (y: number) => (ptr ? Math.max(0, 1 - Math.abs(y - ptr.y) / 18) : 0);
   const wind = (phase: number) => (o.wind ? windAt(tick, phase, reduced, windSpeed) : 0);
 
-  function drawAnimals() {
+  function drawAnimals(behindGrass: boolean) {
     for (const a of actors) {
+      if (a.behindGrass !== behindGrass) continue;
       const spr = animalPixels(a.kind, actorFrame(a, tick));
       const cx = Math.round(a.x) + a.wobbleX;
       const ox = cx - (spr.w >> 1);
@@ -280,7 +286,12 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
         for (let x = 0; x < spr.w; x++) {
           const sx = flip ? spr.w - 1 - x : x;
           const c = spr.px[y * spr.w + sx];
-          if (c) put(ox + x, oy + y, c);
+          if (!c) continue;
+          const gx = ox + x;
+          const gy = oy + y;
+          if (behindGrass && gx >= 0 && gx < W && gy >= 0 && gy < H - DIRT_H && foregroundGrass[gy * W + gx])
+            continue;
+          put(gx, gy, c);
         }
       }
     }
@@ -438,10 +449,21 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
 
   function draw() {
     px.fill(0);
-    for (const b of blades) drawBlade(b);
+    foregroundGrass.fill(0);
+    const hasBackgroundAnimals = actors.some((a) => a.behindGrass);
+    for (const b of blades) {
+      recordingGrass =
+        hasBackgroundAnimals &&
+        b.kind !== 'moss' &&
+        bladeH(b) >= LONG_GRASS_H &&
+        hash01(b.x, o.seed + 211) < 0.5;
+      drawBlade(b);
+    }
+    recordingGrass = false;
     for (const f of flowers) drawFlower(f);
     drawDirt();
-    drawAnimals();
+    drawAnimals(true);
+    drawAnimals(false);
     for (const be of bees) {
       const by = H * be.base + (reduced ? 0 : Math.sin(tick * 0.06 + be.phase) * 3);
       if (colH(be.x) < 0.25) continue;
@@ -684,8 +706,11 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       const wx = (cssX - r.left) / PIXEL;
       const wy = (cssY - r.top) / PIXEL;
       let nearby: string | null = null;
-      for (let i = actors.length - 1; i >= 0; i--) {
-        const a = actors[i];
+      const topFirst = actors
+        .slice()
+        .reverse()
+        .sort((a, b) => Number(a.behindGrass) - Number(b.behindGrass));
+      for (const a of topFirst) {
         const spr = animalPixels(a.kind, actorFrame(a, tick));
         const cx = Math.round(a.x) + a.wobbleX;
         const ox = cx - (spr.w >> 1);

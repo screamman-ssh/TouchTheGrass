@@ -1,4 +1,4 @@
-import { ANIMAL_KINDS, EGG_HATCH_MS, type MeadowAnimal } from '@ttg/core';
+import { ANIMAL_KINDS, EGG_HATCH_MS, normalize, type MeadowAnimal } from '@ttg/core';
 import { describe, expect, it } from 'vitest';
 import { actorFrame, stepActor, syncActors } from './animals';
 import { ANIMAL_SPRITES } from './animal-sprites';
@@ -96,5 +96,33 @@ describe('meadow animal actors', () => {
       highest = Math.max(highest, a.hopY);
     }
     expect(highest).toBe(2);
+  });
+});
+
+describe('animal layers', () => {
+  it('assigns both layers and keeps each layer through hatching, movement, and reloads', () => {
+    const list: MeadowAnimal[] = Array.from({ length: 24 }, (_, i) => ({
+      id: 'rabbit-' + (T0 + i * 1000) + '-' + i,
+      kind: 'rabbit',
+      x: 50 + i * 20,
+      placedAt: T0,
+      hatchedAt: T0 + EGG_HATCH_MS,
+    }));
+    const actors = syncActors([], list, 160, T0);
+    const layers = actors.map((a) => a.behindGrass);
+    expect(new Set(layers)).toEqual(new Set([true, false]));
+
+    for (let t = 0; t < 300; t++) {
+      for (const a of actors) stepActor(a, 160, T0 + t * 33, false, () => 0.5);
+    }
+    expect(actors.every((a) => a.hatched)).toBe(true);
+    expect(actors.map((a) => a.behindGrass)).toEqual(layers);
+
+    const synced = syncActors(actors, list.slice().reverse(), 160, T0 + 10_000);
+    expect(synced.map((a) => a.behindGrass)).toEqual(layers.slice().reverse());
+
+    const saved = normalize(JSON.parse(JSON.stringify({ meadow: { eggs: {}, animals: list } })), T0 + 10_000);
+    const reloaded = syncActors([], saved.meadow.animals, 160, T0 + 10_000);
+    expect(reloaded.map((a) => a.behindGrass)).toEqual(layers);
   });
 });

@@ -1,4 +1,4 @@
-import type { AnimalKind, MeadowAnimal } from '@ttg/core';
+import { hash01, type AnimalKind, type MeadowAnimal } from '@ttg/core';
 import type { AnimalFrame } from './animal-sprites';
 import { PIXEL } from './physics';
 
@@ -7,6 +7,7 @@ export interface AnimalActor {
   kind: AnimalKind;
   x: number;
   dir: 1 | -1;
+  behindGrass: boolean;
   hatchedAt: number;
   hatched: boolean;
   phase: 'egg' | 'idle' | 'blink' | 'move' | 'action';
@@ -39,6 +40,13 @@ function bounds(worldW: number): [number, number] {
   return [m, Math.max(m, worldW - m)];
 }
 
+// Derive a stable pseudo-random layer from the saved animal id.
+function isBehindGrass(id: string): boolean {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 16777619);
+  return hash01(hash, 101) < 0.5;
+}
+
 // Keep live actor positions when storage updates and clamp every animal inside the viewport.
 export function syncActors(
   prev: AnimalActor[],
@@ -61,6 +69,7 @@ export function syncActors(
       kind: m.kind,
       x: clamp(m.x / PIXEL, lo, hi),
       dir: i % 2 === 0 ? 1 : -1,
+      behindGrass: isBehindGrass(m.id),
       hatchedAt: m.hatchedAt,
       hatched,
       phase: hatched ? 'idle' : 'egg',
