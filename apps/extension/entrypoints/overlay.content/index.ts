@@ -3,7 +3,7 @@ import { mountOverlay, type OverlayController } from '@ttg/grass-engine';
 import ttgCss from '@ttg/ui/styles/ttg.css?raw';
 import overlayCss from '@ttg/ui/styles/overlay.css?raw';
 import { dispatch, onStateChange } from '@/lib/messaging';
-import { STORAGE_KEYS, stateFromChanges } from '@/lib/store';
+import { READ_KEYS, stateFromChanges } from '@/lib/store';
 
 /** Fonts are declared on the page (Shadow DOM cannot declare @font-face) under TTG-prefixed names,
  * so they never collide with the page's own fonts. */
@@ -60,7 +60,9 @@ export default defineContentScript({
     try {
       // Read storage directly (one round-trip) and apply tick locally so the first
       // frame matches every other tab. Avoid going through the background first.
-      const raw = (await browser.storage.local.get([...STORAGE_KEYS])) as Partial<TtgState>;
+      const raw = (await browser.storage.local.get<Record<string, unknown>>([
+        ...READ_KEYS,
+      ])) as Partial<TtgState>;
       const lang = browser.i18n?.getUILanguage?.() ?? undefined;
       state = tick(normalize(raw, Date.now(), lang), Date.now());
     } catch {
@@ -118,7 +120,7 @@ export default defineContentScript({
     const onVis = () => {
       if (document.hidden) return;
       browser.storage.local
-        .get([...STORAGE_KEYS])
+        .get<Record<string, unknown>>([...READ_KEYS])
         .then((raw) => {
           state = tick(normalize(raw as Partial<TtgState>, Date.now()), Date.now());
           sync();
