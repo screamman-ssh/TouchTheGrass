@@ -465,3 +465,14 @@ describe('close buttons', () => {
     },
   );
 });
+
+describe('toolbox tool selection', () => {
+  it('lets the user choose scissors, hand, and off', () => {
+    const { ov, actions } = mount('off', true);
+    for (const tool of ['scissors', 'hand', 'off'] as const) {
+      ov.openToolbox();
+      (ov.root.querySelector('[data-tool="' + tool + '"]') as HTMLButtonElement).click();
+      expect(actions.filter((a) => a.type === 'setTool').at(-1)).toEqual({ type: 'setTool', tool });
+    }
+  });
+});

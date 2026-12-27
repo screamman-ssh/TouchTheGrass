@@ -14,7 +14,6 @@
     totalEggs,
     type Action,
     type GrowthMode,
-    type Tool,
     type ToolSize,
     type Translate,
     type TtgState,
@@ -50,15 +49,6 @@
   const nextRem = $derived(
     Math.max(0, Math.ceil(state.settings.reminderMinutes - state.meta.reminderOpenMs / MINUTE)),
   );
-  const tools: {
-    id: Tool;
-    spr: string;
-    key: 'tool.off' | 'tool.scissors' | 'tool.hand';
-  }[] = [
-    { id: 'off', spr: 'arrow', key: 'tool.off' },
-    { id: 'scissors', spr: 'scissors', key: 'tool.scissors' },
-    { id: 'hand', spr: 'hand', key: 'tool.hand' },
-  ];
   const toolSizeKeys: Record<
     ToolSize,
     'toolSize.small' | 'toolSize.medium' | 'toolSize.large' | 'toolSize.xl'
@@ -211,19 +201,6 @@
         )}{:else}{t('pop.next', { n: nextRem })}{/if}
     </div>
 
-    <div class="sec"><span>{t('pop.tool')}</span></div>
-    <div class="seg" role="group" aria-label={t('pop.tool')}>
-      {#each tools as tool}
-        <button
-          type="button"
-          class:on={state.meta.tool === tool.id}
-          aria-pressed={state.meta.tool === tool.id}
-          onclick={() => dispatch({ type: 'setTool', tool: tool.id })}
-        >
-          <Spr name={tool.spr} scale={1} size={tool.spr === 'arrow' ? undefined : 16} />{t(tool.key)}
-        </button>
-      {/each}
-    </div>
     <div class="sec"><span>{t('pop.toolSize')}</span></div>
     <div class="seg" role="group" aria-label={t('pop.toolSize')}>
       {#each TOOL_SIZES as size}
