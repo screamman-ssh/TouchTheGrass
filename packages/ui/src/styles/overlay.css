@@ -126,28 +126,6 @@
   width: 24px;
   height: 24px;
 }
-.nudge .x-mark {
-  display: block;
-  width: 12px;
-  height: 12px;
-  position: relative;
-}
-.nudge .x-mark::before,
-.nudge .x-mark::after {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 0;
-  width: 2px;
-  height: 12px;
-  background: var(--ink);
-}
-.nudge .x-mark::before {
-  transform: rotate(45deg);
-}
-.nudge .x-mark::after {
-  transform: rotate(-45deg);
-}
 .nudge .meter {
   height: 12px;
   margin: 10px 3px 2px;

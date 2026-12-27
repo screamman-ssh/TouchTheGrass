@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Animal and grass interactions.** Animals part the grass as they pass and occasionally nibble grass tips, peck at the ground, or visit flowers. Nearby animals move away or hide briefly when grass is cut or pulled.
 
+### Fixed
+
+- **Close icons.** The Toolbox, notification cards, and excluded-site list now use the same pixel cross, which does not depend on installed fonts.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
