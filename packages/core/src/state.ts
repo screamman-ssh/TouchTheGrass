@@ -1,62 +1,72 @@
 import {
+  ANIMAL_KINDS,
   BREAK_CARE_MS,
   BREAK_COVERAGE_DROP,
-  FLOWER_KINDS,
-  GRASS_COLUMNS,
-  MAX_SEEDS,
-  MINUTE,
   DEFAULT_SCROLL_METERS_TO_FULL,
+  GRASS_COLUMNS,
+  MAX_EGGS,
+  MINUTE,
   SCHEMA_VERSION,
   SNOOZE_MS,
-  type FlowerKind,
+  type AnimalKind,
 } from './constants';
-import { addDays, dayKey, daysBetween } from './dates';
+import { dayKey } from './dates';
 import { disturbEcology, initialEcology, normalizeEcology, spreadEcology } from './ecology';
 import {
-  advanceFlowers,
-  applyNeglect,
-  awardSeed,
-  emptyGarden,
-  emptyPlot,
-  pickSeedKind,
-  plant,
-  totalSeeds,
-  water,
-} from './garden';
+  awardEgg,
+  emptyMeadow,
+  isAnimalKind,
+  normalizeMeadow,
+  pickAnimalKind,
+  pickupAnimal,
+  placeEgg,
+  totalEggs,
+  type LegacyGarden,
+} from './meadow';
 import {
   emptyColumns,
   growColumns,
   growColumnsByScroll,
   metersToFullFor,
-  sanitizeScrollMetersToFull,
   mowRangeCss,
   openTimeFromGap,
   pullPatchCss,
   resample,
+  sanitizeScrollMetersToFull,
 } from './growth';
 import { sanitizeToolboxPos } from './toolbox';
 import { bumpDay, emptyDay, prune } from './stats';
 import {
+  DEFAULT_EGG_PICK,
   DEFAULT_GROWTH_MODE,
   DEFAULT_SCROLL_GROWTH_SPEED,
-  DEFAULT_SEED_PICK,
   DEFAULT_TOOL_SIZE,
   DEFAULT_WIND,
+  EGG_PICKS,
   GROWTH_MODES,
   SCROLL_GROWTH_SPEEDS,
-  SEED_PICKS,
   TOOL_SIZES,
   WIND_SPEEDS,
+  type DailyStats,
+  type EggPick,
   type GrowthMode,
-  type ScrollGrowthSpeed,
   type Locale,
-  type SeedPick,
-  type ToolSize,
+  type ScrollGrowthSpeed,
   type Settings,
   type Tool,
+  type ToolSize,
   type TtgState,
   type WindSpeed,
 } from './types';
+
+type RawSettings = Partial<Settings> & { seedPick?: unknown };
+type RawMeta = Partial<TtgState['meta']> & { tool?: unknown; seed?: unknown };
+type RawState = Omit<Partial<TtgState>, 'settings' | 'statsDaily' | 'meta'> & {
+  garden?: LegacyGarden;
+  settings?: RawSettings;
+  statsDaily?: Record<string, Partial<DailyStats> & { seedsEarned?: number }>;
+  meta?: RawMeta;
+};
 
 export function defaultLocale(lang?: string): Locale {
   return lang && lang.toLowerCase().startsWith('th') ? 'th' : 'en';
@@ -73,7 +83,7 @@ export function defaultSettings(lang?: string): Settings {
     locale: defaultLocale(lang),
     wind: DEFAULT_WIND,
     growthMode: DEFAULT_GROWTH_MODE,
-    seedPick: DEFAULT_SEED_PICK,
+    eggPick: DEFAULT_EGG_PICK,
     toolboxX: 0,
     toolboxY: 0,
     showScrollDistance: true,
@@ -83,7 +93,7 @@ export function defaultSettings(lang?: string): Settings {
   };
 }
 
-/** Stable uint32 meadow seed derived from a timestamp so two calls with the same `now` agree. */
+// Stable uint32 meadow seed derived from a timestamp so two calls with the same now agree.
 export function meadowSeedFrom(now: number): number {
   return (Math.imul(now ^ 0x9e3779b9, 1664525) + 1013904223) >>> 0;
 }
@@ -97,7 +107,7 @@ export function defaultState(now: number, lang?: string): TtgState {
       seed: meadowSeedFrom(now),
       ecology: initialEcology(meadowSeedFrom(now), now),
     },
-    garden: emptyGarden(),
+    meadow: emptyMeadow(),
     statsDaily: {},
     meta: {
       schemaVersion: SCHEMA_VERSION,
@@ -109,7 +119,7 @@ export function defaultState(now: number, lang?: string): TtgState {
       pendingRewards: 0,
       lastAwayStartedAt: 0,
       tool: 'off',
-      seed: null,
+      egg: null,
       lastClaimedKind: null,
       lastClaimedAt: 0,
       scrollPxTotal: 0,
@@ -117,77 +127,80 @@ export function defaultState(now: number, lang?: string): TtgState {
   };
 }
 
-/** Fill in missing fields from storage (older or partial data). */
-export function normalize(raw: Partial<TtgState> | undefined, now: number, lang?: string): TtgState {
+function sanitizeTool(t: unknown): Tool {
+  return t === 'scissors' || t === 'hand' ? t : 'off';
+}
+
+// Fill in missing fields and idempotently migrate legacy v2 garden data to animal eggs.
+export function normalize(raw: RawState | undefined, now: number, lang?: string): TtgState {
   const d = defaultState(now, lang);
   if (!raw) return d;
-  const garden = { ...d.garden, ...(raw.garden ?? {}) };
-  garden.seeds = { ...d.garden.seeds, ...(raw.garden?.seeds ?? {}) };
-  garden.plots = d.garden.plots.map((p, i) => ({
-    ...emptyPlot(i),
-    ...(raw.garden?.plots?.[i] ?? {}),
-    id: i,
-  }));
+
+  const seed =
+    typeof raw.grassState?.seed === 'number' && Number.isFinite(raw.grassState.seed)
+      ? raw.grassState.seed >>> 0
+      : meadowSeedFrom(raw.meta?.installedAt ?? now);
+
+  const rawSettings: RawSettings = raw.settings ?? {};
+  const migratedEggPick = rawSettings.eggPick ?? rawSettings.seedPick;
+  const settings = sanitizeSettings({ ...d.settings, ...rawSettings, eggPick: migratedEggPick as EggPick });
+  const meadow = normalizeMeadow(raw.meadow, raw.garden, seed, now);
+
+  const statsDaily: Record<string, DailyStats> = {};
+  for (const [k, day] of Object.entries(raw.statsDaily ?? {})) {
+    const base = emptyDay(k);
+    const eggsEarned =
+      typeof day?.eggsEarned === 'number' && Number.isFinite(day.eggsEarned)
+        ? day.eggsEarned
+        : typeof day?.seedsEarned === 'number' && Number.isFinite(day.seedsEarned)
+          ? day.seedsEarned
+          : 0;
+    statsDaily[k] = {
+      ...base,
+      ...day,
+      eggsEarned,
+      date: k,
+    };
+  }
+
+  const rawMeta: RawMeta = raw.meta ?? {};
+  const egg = isAnimalKind(rawMeta.egg) ? rawMeta.egg : null;
+  const lastClaimedKind = isAnimalKind(rawMeta.lastClaimedKind) ? rawMeta.lastClaimedKind : null;
+
   return {
-    settings: sanitizeSettings({ ...d.settings, ...(raw.settings ?? {}) }),
-    grassState: (() => {
-      const seed =
-        typeof raw.grassState?.seed === 'number' && Number.isFinite(raw.grassState.seed)
-          ? raw.grassState.seed >>> 0
-          : meadowSeedFrom(raw.meta?.installedAt ?? now);
-      return {
-        ...d.grassState,
-        ...(raw.grassState ?? {}),
-        columns: resample(raw.grassState?.columns ?? d.grassState.columns, GRASS_COLUMNS),
-        seed,
-        ecology: normalizeEcology(raw.grassState?.ecology, seed, now),
-      };
-    })(),
-    garden,
-    statsDaily: Object.fromEntries(
-      Object.entries(raw.statsDaily ?? {}).map(([k, day]) => [k, { ...emptyDay(k), ...day, date: k }]),
-    ),
+    settings,
+    grassState: {
+      ...d.grassState,
+      ...(raw.grassState ?? {}),
+      columns: resample(raw.grassState?.columns ?? d.grassState.columns, GRASS_COLUMNS),
+      seed,
+      ecology: normalizeEcology(raw.grassState?.ecology, seed, now),
+    },
+    meadow,
+    statsDaily,
     meta: {
       ...d.meta,
-      ...(raw.meta ?? {}),
+      ...rawMeta,
+      tool: sanitizeTool(rawMeta.tool),
+      egg,
+      lastClaimedKind,
+      lastClaimedAt: lastClaimedKind ? Number(rawMeta.lastClaimedAt) || 0 : 0,
       schemaVersion: SCHEMA_VERSION,
-      scrollPxTotal: Math.max(0, Number(raw.meta?.scrollPxTotal) || 0),
+      scrollPxTotal: Math.max(0, Number(rawMeta.scrollPxTotal) || 0),
     },
   };
 }
 
-/** Keep watering dates in place across a disabled gap so wilt/loss does not apply for that period. */
-function holdWateringDates(s: TtgState, now: number): TtgState['garden'] {
-  const shift = daysBetween(dayKey(s.meta.lastTickAt), dayKey(now));
-  if (shift === 0) return s.garden;
-  return {
-    ...s.garden,
-    plots: s.garden.plots.map((p) =>
-      p.lastWateredOn ? { ...p, lastWateredOn: addDays(p.lastWateredOn, shift) } : p,
-    ),
-  };
-}
-
-/**
- * While the extension is disabled, advance lastTickAt (and watering dates) so the
- * disabled gap is not later counted as open time, away time, or missed watering days.
- */
+// While the extension is disabled, advance lastTickAt so the disabled gap is discarded.
 function tickWhileDisabled(s: TtgState, now: number): TtgState {
-  const garden = holdWateringDates(s, now);
-  if (s.meta.lastTickAt === now && !s.meta.reminderDue && garden === s.garden) return s;
+  if (s.meta.lastTickAt === now && !s.meta.reminderDue) return s;
   return {
     ...s,
-    garden,
     meta: { ...s.meta, lastTickAt: now, reminderDue: false },
   };
 }
 
-/**
- * The background clock. Applies elapsed open time (grass growth, reminder, browser minutes) and
- * away time (flowers), plus daily wilt/loss. Call on every alarm and on startup / wake.
- * `browserJustStarted` forces the whole gap to count as closed time.
- * While the extension is disabled the clock freezes and the gap is discarded.
- */
+// Background clock: applies elapsed open time (grass growth, ecology, reminders, browser minutes).
 export function tick(s: TtgState, now: number, browserJustStarted = false): TtgState {
   if (!s.settings.extensionEnabled) return tickWhileDisabled(s, now);
   const gap = now - s.meta.lastTickAt;
@@ -224,27 +237,24 @@ export function tick(s: TtgState, now: number, browserJustStarted = false): TtgS
     };
   }
   if (awayMs > 0) {
-    next.garden = advanceFlowers(next.garden, awayMs);
     next.meta = { ...next.meta, lastAwayStartedAt: s.meta.lastTickAt };
   }
-  next.garden = applyNeglect(next.garden, today);
   next.statsDaily = prune(next.statsDaily, today);
   return next;
 }
 
 export type Action =
   | { type: 'setTool'; tool: Tool }
-  | { type: 'setSeed'; seed: FlowerKind | null }
+  | { type: 'setEgg'; egg: AnimalKind | null }
+  | { type: 'placeEgg'; kind: AnimalKind; x: number }
+  | { type: 'pickupAnimal'; id: string }
   | { type: 'mow'; from: number; to: number; height?: number }
   | { type: 'mowBatch'; cuts: { from: number; to: number; height?: number }[] }
   | { type: 'pull'; center: number; radius: number }
   | { type: 'scroll'; dy: number; screenH: number }
   | { type: 'break'; roll?: number }
-  | { type: 'water'; plotId: number }
-  | { type: 'waterAll' }
-  | { type: 'plant'; plotId: number; kind: FlowerKind }
   | { type: 'careTime'; ms: number; tool: Tool }
-  | { type: 'claimReward'; kind: FlowerKind; celebrate?: boolean }
+  | { type: 'claimReward'; kind: AnimalKind; celebrate?: boolean }
   | { type: 'dismissReward' }
   | { type: 'dismissReminder' }
   | { type: 'snoozeReminder' }
@@ -252,28 +262,34 @@ export type Action =
   | { type: 'setExcluded'; host: string; excluded: boolean }
   | { type: 'reset' };
 
-/** Pure reducer for every user action. The background worker is the only writer. */
 const DISABLED_BLOCKED = new Set<Action['type']>([
   'mow',
   'mowBatch',
   'pull',
   'scroll',
-  'water',
-  'waterAll',
-  'plant',
+  'placeEgg',
+  'pickupAnimal',
   'careTime',
   'break',
   'claimReward',
 ]);
 
+// Pure reducer for every user action.
 export function reduce(s: TtgState, a: Action, now: number): TtgState {
   const today = dayKey(now);
   if (!s.settings.extensionEnabled && DISABLED_BLOCKED.has(a.type)) return s;
   switch (a.type) {
     case 'setTool':
-      return { ...s, meta: { ...s.meta, tool: a.tool, seed: a.tool === 'off' ? s.meta.seed : null } };
-    case 'setSeed':
-      return { ...s, meta: { ...s.meta, seed: a.seed, tool: a.seed ? 'off' : s.meta.tool } };
+      return { ...s, meta: { ...s.meta, tool: a.tool, egg: a.tool === 'off' ? s.meta.egg : null } };
+    case 'setEgg':
+      return { ...s, meta: { ...s.meta, egg: a.egg, tool: a.egg ? 'off' : s.meta.tool } };
+    case 'placeEgg': {
+      const meadow = placeEgg(s.meadow, a.kind, a.x, now);
+      const left = meadow.eggs[a.kind] ?? 0;
+      return { ...s, meadow, meta: { ...s.meta, egg: left > 0 ? s.meta.egg : null } };
+    }
+    case 'pickupAnimal':
+      return { ...s, meadow: pickupAnimal(s.meadow, a.id) };
     case 'mow': {
       const columns = mowRangeCss(s.grassState.columns, a.from, a.to, a.height);
       const base = s.grassState.ecology ?? initialEcology(s.grassState.seed, now);
@@ -334,18 +350,6 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
         },
       };
     }
-    case 'water':
-      return { ...s, garden: water(s.garden, a.plotId, today) };
-    case 'waterAll':
-      return {
-        ...s,
-        garden: s.garden.plots.reduce((g, p) => water(g, p.id, today), s.garden),
-      };
-    case 'plant': {
-      const garden = plant(s.garden, a.plotId, a.kind, now, today);
-      const left = garden.seeds[a.kind] ?? 0;
-      return { ...s, garden, meta: { ...s.meta, seed: left > 0 ? s.meta.seed : null } };
-    }
     case 'careTime':
       return a.tool === 'scissors'
         ? { ...s, statsDaily: bumpDay(s.statsDaily, today, { mowSeconds: Math.round(a.ms / 1000) }) }
@@ -361,42 +365,39 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
         statsDaily: bumpDay(s.statsDaily, today, { breaks: 1 }),
         meta: nextMeta,
       };
-      if (s.settings.seedPick === 'choose') {
+      if (s.settings.eggPick === 'choose') {
         return {
           ...next,
           meta: { ...nextMeta, pendingRewards: Math.min(3, s.meta.pendingRewards + 1) },
         };
       }
-      // random (default): pick a kind, award immediately, celebrate with lastClaimedKind
-      if (totalSeeds(s.garden) >= MAX_SEEDS) {
+      if (totalEggs(s.meadow) >= MAX_EGGS) {
         return {
           ...next,
           meta: { ...nextMeta, pendingRewards: Math.min(3, s.meta.pendingRewards + 1) },
         };
       }
       const roll = typeof a.roll === 'number' ? a.roll : Math.random();
-      const kind = pickSeedKind(s.garden.seeds, roll);
-      const { garden, awarded } = awardSeed(s.garden, kind);
+      const kind = pickAnimalKind(s.meadow.eggs, roll);
+      const { meadow, awarded } = awardEgg(s.meadow, kind);
       return {
         ...next,
-        garden,
-        statsDaily: awarded ? bumpDay(next.statsDaily, today, { seedsEarned: awarded }) : next.statsDaily,
+        meadow,
+        statsDaily: awarded ? bumpDay(next.statsDaily, today, { eggsEarned: awarded }) : next.statsDaily,
         meta: { ...nextMeta, lastClaimedKind: kind, lastClaimedAt: now, pendingRewards: 0 },
       };
     }
     case 'claimReward': {
       if (s.meta.pendingRewards <= 0) return s;
-      const { garden, awarded } = awardSeed(s.garden, a.kind);
+      const { meadow, awarded } = awardEgg(s.meadow, a.kind);
       const pending = s.meta.pendingRewards - 1;
       return {
         ...s,
-        garden,
-        statsDaily: awarded ? bumpDay(s.statsDaily, today, { seedsEarned: awarded }) : s.statsDaily,
+        meadow,
+        statsDaily: awarded ? bumpDay(s.statsDaily, today, { eggsEarned: awarded }) : s.statsDaily,
         meta: {
           ...s.meta,
           pendingRewards: pending,
-          // Celebrate only when requested (auto-pick). A manual click must not
-          // flash the “+1 Kind seed” card — lastClaimedKind would do that.
           ...(a.celebrate && pending <= 0 ? { lastClaimedKind: a.kind, lastClaimedAt: now } : {}),
         },
       };
@@ -447,9 +448,7 @@ export function sanitizeSettings(x: Settings, prev?: Settings): Settings {
     growthMode: (GROWTH_MODES as readonly string[]).includes(x.growthMode)
       ? (x.growthMode as GrowthMode)
       : DEFAULT_GROWTH_MODE,
-    seedPick: (SEED_PICKS as readonly string[]).includes(x.seedPick)
-      ? (x.seedPick as SeedPick)
-      : DEFAULT_SEED_PICK,
+    eggPick: (EGG_PICKS as readonly string[]).includes(x.eggPick) ? (x.eggPick as EggPick) : DEFAULT_EGG_PICK,
     toolboxX: toolbox.x,
     toolboxY: toolbox.y,
     showScrollDistance: x.showScrollDistance !== false,
@@ -481,9 +480,8 @@ export function isExcluded(settings: Settings, hostname: string): boolean {
   return settings.excludedHosts.some((e) => h === e || h.endsWith('.' + e));
 }
 
-/** Break tracking for a single care session (content-script side). */
 export function isQualifyingBreak(careMs: number, coverageBefore: number, coverageAfter: number): boolean {
   return careMs >= BREAK_CARE_MS || coverageBefore - coverageAfter >= BREAK_COVERAGE_DROP;
 }
 
-export { FLOWER_KINDS };
+export { ANIMAL_KINDS };

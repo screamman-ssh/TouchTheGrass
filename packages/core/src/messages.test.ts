@@ -12,9 +12,12 @@ describe('bridge security', () => {
   it('accepts only the documented command set', () => {
     const base = { source: 'ttg-web', v: 1, id: 'x' };
     expect(isBridgeRequest({ ...base, body: { cmd: 'getSnapshot' } })).toBe(true);
-    expect(isBridgeRequest({ ...base, body: { cmd: 'action', action: { type: 'water', plotId: 1 } } })).toBe(
-      true,
-    );
+    expect(
+      isBridgeRequest({
+        ...base,
+        body: { cmd: 'action', action: { type: 'placeEgg', kind: 'frog', x: 120 } },
+      }),
+    ).toBe(true);
     expect(
       isBridgeRequest({ ...base, body: { cmd: 'action', action: { type: 'setTool', tool: 'hand' } } }),
     ).toBe(false);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pickSeedKind } from './garden';
+import { pickAnimalKind } from './meadow';
 import { REWARD_CHOOSE_MS } from './constants';
 import { startVisibleCountdown } from './reward-countdown';
 
@@ -13,16 +13,16 @@ describe('choose-mode reward countdown', () => {
   });
 
   it('times out after 15s of visible time and the caller makes a weighted random pick', () => {
-    const seeds = { poppy: 5, daisy: 5, cornflower: 0, cosmos: 5, marigold: 5, lavender: 5, clover: 5 };
+    const seeds = { frog: 5, chicken: 5, duckling: 0, rabbit: 5, turtle: 5, snail: 5, hedgehog: 5 };
     let timedOut = false;
-    let picked: ReturnType<typeof pickSeedKind> | null = null;
+    let picked: ReturnType<typeof pickAnimalKind> | null = null;
     const clock = startVisibleCountdown({
       durationMs: REWARD_CHOOSE_MS,
       isVisible: () => true,
       onTimeout: () => {
         timedOut = true;
-        // Deterministic roll: cornflower has the fewest seeds, so weight wins.
-        picked = pickSeedKind(seeds, 0.3);
+        // Deterministic roll: duckling has the fewest seeds, so weight wins.
+        picked = pickAnimalKind(seeds, 0.3);
       },
     });
 
@@ -33,7 +33,7 @@ describe('choose-mode reward countdown', () => {
     vi.advanceTimersByTime(200);
     expect(timedOut).toBe(true);
     expect(clock.remaining()).toBe(0);
-    expect(picked).toBe('cornflower');
+    expect(picked).toBe('duckling');
   });
 
   it('does not count down while the tab is hidden, then resumes', () => {

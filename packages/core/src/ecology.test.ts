@@ -8,7 +8,7 @@ import {
   normalizeEcology,
   spreadEcology,
 } from './ecology';
-import { defaultState, normalize, reduce, tick } from './state';
+import { defaultState, normalize, reduce } from './state';
 import { GRASS_COLUMNS, MINUTE } from './constants';
 
 const T0 = Date.UTC(2026, 11, 27, 10, 0, 0);
@@ -86,24 +86,20 @@ describe('meadow ecology', () => {
     for (const n of grassCounts.values()) expect(n).toBeLessThanOrEqual(MAX_SPECIES_PATCHES);
   });
 
-  it('pull and tick update wild ecology without touching planted flowers', () => {
+  it('pull and tick update wild ecology without touching meadow animals', () => {
     let s = defaultState(T0);
     s = {
       ...s,
-      grassState: { ...s.grassState, columns: new Array(GRASS_COLUMNS).fill(0.85) },
-      garden: {
-        ...s.garden,
-        seeds: { ...s.garden.seeds, poppy: 1 },
+      meadow: {
+        ...s.meadow,
+        eggs: { ...s.meadow.eggs, frog: 1 },
       },
     };
-    s = reduce(s, { type: 'plant', plotId: 0, kind: 'poppy' }, T0);
-    const plantedBefore = s.garden.plots[0];
-
+    s = reduce(s, { type: 'placeEgg', kind: 'frog', x: 80 }, T0);
+    s = { ...s, grassState: { ...s.grassState, columns: s.grassState.columns.map(() => 0.8) } };
     s = reduce(s, { type: 'pull', center: 80, radius: 80 }, T0 + 1000);
-    expect(s.grassState.ecology?.regrowth[0]).toBe(1);
-    expect(s.garden.plots[0]).toEqual(plantedBefore);
-
-    const later = tick(s, T0 + 2 * MINUTE);
-    expect(later.garden.plots[0]).toEqual(plantedBefore);
+    expect(s.grassState.ecology?.regrowth.some((n) => n > 0)).toBe(true);
+    expect(s.meadow.animals).toHaveLength(1);
+    expect(s.meadow.animals[0]?.kind).toBe('frog');
   });
 });

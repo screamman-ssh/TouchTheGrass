@@ -3,7 +3,7 @@ import { daysBetween, lastDays } from './dates';
 import type { DailyStats } from './types';
 
 export function emptyDay(date: string): DailyStats {
-  return { date, browserMinutes: 0, breaks: 0, seedsEarned: 0, mowSeconds: 0, pullCount: 0, scrollPx: 0 };
+  return { date, browserMinutes: 0, breaks: 0, eggsEarned: 0, mowSeconds: 0, pullCount: 0, scrollPx: 0 };
 }
 
 export function bumpDay(
@@ -19,7 +19,7 @@ export function bumpDay(
   return { ...stats, [date]: next };
 }
 
-/** Drop rollups older than the retention window. */
+// Drop rollups older than the retention window.
 export function prune(stats: Record<string, DailyStats>, today: string, keep = STATS_RETENTION_DAYS) {
   const old = Object.keys(stats).filter((k) => daysBetween(k, today) >= keep);
   if (!old.length) return stats;
@@ -28,7 +28,7 @@ export function prune(stats: Record<string, DailyStats>, today: string, keep = S
   return out;
 }
 
-/** Consecutive days with at least one qualifying break, ending today (or yesterday if today has none yet). */
+// Consecutive days with at least one qualifying break, ending today or yesterday.
 export function streak(stats: Record<string, DailyStats>, today: string): number {
   const days = lastDays(today, STATS_RETENTION_DAYS).reverse();
   let i = 0;
