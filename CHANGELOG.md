@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Existing seeds and planted flowers** automatically convert one-to-one into unplaced animal eggs.
+- **Store summary and description.** The extension summary (English and Thai), the website hero text and the README intro now lead with the varied meadow of grasses, ferns and wildflowers, and the tiny animals that hatch from eggs.
 - **Popup tools.** Removed the Tool selection section from the toolbar popup. Tools are selected in the on-page Toolbox; Tool size remains in the popup.
 
 ### Removed

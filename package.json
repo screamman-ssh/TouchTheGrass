@@ -2,7 +2,7 @@
   "name": "touchthegrass",
   "private": true,
   "version": "0.4.0",
-  "description": "Grass that grows while you doomscroll, so you know when to go touch the real thing. Mow it, pull it, hatch meadow animals.",
+  "description": "Grow grasses, ferns, and wildflowers as you doomscroll, and hatch tiny animals. A gentle reminder to go touch the real thing.",
   "license": "MIT",
   "type": "module",
   "packageManager": "bun@1.4.5",

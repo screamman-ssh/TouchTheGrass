@@ -1,6 +1,6 @@
 # Touch The Grass
 
-A tiny pixel meadow grows along the bottom of every web page as you doomscroll, so you know when to go touch the real thing. Mow it with scissors, yank patches by hand, and hatch meadow animals from eggs. A small readout tracks how far you have scrolled today.
+A varied pixel meadow of grasses, ferns, reeds and wildflowers grows along the bottom of every web page as you doomscroll, and tiny animals hatch from eggs to wander through it, so you know when to go touch the real thing. Mow it with scissors and yank patches by hand. A small readout tracks how far you have scrolled today.
 
 - **Free, no account.** Everything stays in your browser (`chrome.storage.local`); nothing is sent to a server.
 - **Browser extension** for Chrome, Edge and Firefox (Manifest V3).
