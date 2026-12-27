@@ -62,6 +62,16 @@ export function pickupAnimal(m: Meadow, id: string): Meadow {
   };
 }
 
+// Permanently remove an animal or placed egg from the meadow without returning an egg.
+export function removeAnimal(m: Meadow, id: string): Meadow {
+  const idx = m.animals.findIndex((a) => a.id === id);
+  if (idx < 0) return m;
+  return {
+    ...m,
+    animals: m.animals.filter((_, i) => i !== idx),
+  };
+}
+
 // Weights favour animal kinds with fewer eggs so players see variety without strict lockouts.
 export function eggPickWeights(counts: Record<AnimalKind, number>): number[] {
   return ANIMAL_KINDS.map((k) => 1 / (1 + Math.max(0, counts[k] ?? 0)));

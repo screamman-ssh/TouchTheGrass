@@ -20,6 +20,7 @@ import {
   pickAnimalKind,
   pickupAnimal,
   placeEgg,
+  removeAnimal,
   totalEggs,
   translator,
   MINUTE,
@@ -114,8 +115,41 @@ function eggHTML(kind: AnimalKind, scale = 6) {
   const s = eggSpr(kind, scale);
   return `<img class="spr" alt="" draggable="false" src="${s.src}" width="${s.w}" height="${s.h}" style="image-rendering:pixelated">`;
 }
+function animalIconHTML(kind: AnimalKind, hatched: boolean) {
+  if (!hatched) return eggHTML(kind, 4);
+  const key = `animal:${kind}:idle:3`;
+  let hit = urlCache.get(key);
+  if (!hit) {
+    const cv = animalSprite(kind, 'idle', { scale: 3 });
+    hit = { src: spriteDataURL(cv), w: cv.width, h: cv.height };
+    urlCache.set(key, hit);
+  }
+  return `<img class="spr" alt="" draggable="false" src="${hit.src}" width="${hit.w}" height="${hit.h}" style="image-rendering:pixelated">`;
+}
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+function sameAnimals(a: TtgState['meadow']['animals'], b: TtgState['meadow']['animals']): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].id !== b[i].id ||
+      a[i].kind !== b[i].kind ||
+      a[i].x !== b[i].x ||
+      a[i].hatchedAt !== b[i].hatchedAt
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameEggs(a: TtgState['meadow']['eggs'], b: TtgState['meadow']['eggs']): boolean {
+  if (a === b) return true;
+  for (const k of ANIMAL_KINDS) if ((a[k] ?? 0) !== (b[k] ?? 0)) return false;
+  return true;
+}
 
 function modeOf(s: TtgState): EngineMode {
   if (s.meta.tool !== 'off') return s.meta.tool;
@@ -206,6 +240,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   reducedMq?.addEventListener?.('change', onReduced);
 
   let popOpen = false;
+  let confirmRemoveId: string | null = null;
   let mode: EngineMode = modeOf(state);
   let rewardHiddenAt = -1;
   let reminderHidden = false;
@@ -284,10 +319,29 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
       const disabled = !n || meadowFull;
       return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${disabled ? 'disabled' : ''} aria-pressed="${on}" data-egg="${k}">${eggHTML(k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
     }).join('');
+    if (confirmRemoveId && !state.meadow.animals.some((a) => a.id === confirmRemoveId)) {
+      confirmRemoveId = null;
+    }
+    const now = Date.now();
+    const animalsSec = state.meadow.animals.length
+      ? `<div class="tp-sec"><div class="tp-label">${esc(t('box.inMeadow'))} · <b>${state.meadow.animals.length}/${MAX_ANIMALS}</b></div><div class="tp-animals">${state.meadow.animals
+          .map((a) => {
+            const hatched = a.hatchedAt <= now;
+            const baseName = t(kindKey(a.kind));
+            const label = hatched ? baseName : `${baseName} (${t('box.eggTag')})`;
+            const controls =
+              confirmRemoveId === a.id
+                ? `<span class="tp-confirm"><button type="button" class="tp-rm-yes" data-remove-confirm="${esc(a.id)}">${esc(t('box.removeConfirm'))}</button><button type="button" class="tp-rm-no" data-remove-cancel="1">${esc(t('box.cancel'))}</button></span>`
+                : `<button type="button" class="tp-rm" data-remove="${esc(a.id)}" aria-label="${esc(t('box.removeAria', { name: label }))}">${esc(t('box.remove'))}</button>`;
+            return `<div class="tp-animal"><span class="tp-animal-art">${animalIconHTML(a.kind, hatched)}</span><span class="tp-animal-name">${esc(label)}</span>${controls}</div>`;
+          })
+          .join('')}</div></div>`
+      : '';
     const hint = meadowFull ? t('box.meadowFull') : t('box.hint');
     pop.innerHTML = `<div class="tp-head"><span>${sprHTML('toolbox', 2, 3)}</span><b class="display" style="font-size:20px">${esc(t('box.title'))}</b><button type="button" class="icon-btn tp-x" aria-label="${esc(t('box.close'))}">✕</button></div>
 <div class="tp-sec"><div class="tp-label">${esc(t('box.tools'))}</div><div class="tp-tools">${tiles}</div></div>
 <div class="tp-sec"><div class="tp-label">${esc(t('box.eggs'))} · <b>${totalEggs(state.meadow)}</b> ${esc(t('box.toPlace'))}</div><div class="tp-seeds">${eggs}</div></div>
+${animalsSec}
 <p class="tp-hint">${esc(hint)}</p>`;
   }
   function renderHud() {
@@ -490,7 +544,7 @@ ${extra}
     renderHud();
     renderNudge();
     paintOdo();
-    applyDock();
+    if (!boxDragging && !fallRaf) applyDock();
   }
 
   // ---- tool gestures ----
@@ -744,6 +798,7 @@ ${extra}
   // ---- UI events ----
   function setPop(open: boolean) {
     popOpen = open;
+    if (!open) confirmRemoveId = null;
     renderBox();
     renderPop();
     if (open)
@@ -783,6 +838,26 @@ ${extra}
       opts.onAction({ type: 'setEgg', egg });
       renderAll();
       setPop(false);
+      return;
+    }
+    const removeId = el.dataset.remove;
+    if (removeId) {
+      confirmRemoveId = removeId;
+      renderPop();
+      return;
+    }
+    if (el.dataset.removeCancel) {
+      confirmRemoveId = null;
+      renderPop();
+      return;
+    }
+    const confirmId = el.dataset.removeConfirm;
+    if (confirmId) {
+      confirmRemoveId = null;
+      state = { ...state, meadow: removeAnimal(state.meadow, confirmId) };
+      engine.setAnimals(state.meadow.animals);
+      renderPop();
+      opts.onAction({ type: 'removeAnimal', id: confirmId });
     }
   });
   nudge.addEventListener('click', (e) => {
@@ -879,21 +954,40 @@ ${extra}
     },
     update(next) {
       const prev = state;
-      // Keep un-acked local cuts (engine min-merges) and optimistic plants so a
-      // stale storage echo cannot hide work already shown on this tab.
       engine.setColumns(next.grassState.columns);
       if (next.grassState.ecology !== prev.grassState.ecology) engine.setEcology(next.grassState.ecology);
       state = {
         ...next,
         grassState: { ...next.grassState, columns: engine.getColumns() },
       };
-      t = translator(state.settings.locale);
+      if (next.settings.locale !== prev.settings.locale) t = translator(state.settings.locale);
       if (!next.meta.reminderDue) reminderHidden = false;
       else if (!prev.meta.reminderDue) reminderHidden = false;
-      engine.setWind(next.settings.wind);
-      engine.setAnimals(state.meadow.animals);
-      renderAll(prev.settings.toolSize);
-      if (!boxDragging && !fallRaf) applyDock();
+      if (next.settings.wind !== prev.settings.wind) engine.setWind(next.settings.wind);
+      const animalsChanged = !sameAnimals(next.meadow.animals, prev.meadow.animals);
+      if (animalsChanged) engine.setAnimals(state.meadow.animals);
+      const uiChanged =
+        animalsChanged ||
+        !sameEggs(next.meadow.eggs, prev.meadow.eggs) ||
+        next.settings.locale !== prev.settings.locale ||
+        next.settings.overlayEnabled !== prev.settings.overlayEnabled ||
+        next.settings.extensionEnabled !== prev.settings.extensionEnabled ||
+        next.settings.showScrollDistance !== prev.settings.showScrollDistance ||
+        next.settings.toolSize !== prev.settings.toolSize ||
+        next.settings.toolboxX !== prev.settings.toolboxX ||
+        next.settings.reminderMinutes !== prev.settings.reminderMinutes ||
+        next.meta.tool !== prev.meta.tool ||
+        next.meta.egg !== prev.meta.egg ||
+        next.meta.reminderDue !== prev.meta.reminderDue ||
+        next.meta.pendingRewards !== prev.meta.pendingRewards ||
+        next.meta.lastClaimedKind !== prev.meta.lastClaimedKind ||
+        next.meta.lastClaimedAt !== prev.meta.lastClaimedAt;
+      if (uiChanged) {
+        renderAll(prev.settings.toolSize);
+      } else {
+        paintOdo();
+        if (mode !== 'browse') renderHud();
+      }
     },
     openToolbox() {
       setPop(true);

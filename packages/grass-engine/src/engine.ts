@@ -25,7 +25,7 @@ import {
   type BladeLayout,
   type WildflowerLayout,
 } from './layout';
-import { PIXEL, springStep, targetPose, windAt } from './physics';
+import { APPROACH_RADIUS, PIXEL, springStep, targetPose, windAt } from './physics';
 import {
   FLOWER_RECIPES,
   GRASS_TONES,
@@ -40,6 +40,11 @@ import { bladeProgress, hash01 } from './vary';
 const DIRT_H = 2;
 const LONG_GRASS_H = 8;
 const COL_WORLD = COLUMN_CSS_PX / PIXEL;
+const STEP_MS = 1000 / 60;
+const IDLE_DRAW_MS = STEP_MS * 2;
+const FRAME_TOLERANCE_MS = 2;
+const MAX_FRAME_DT = 100;
+const MAX_STEPS = 4;
 
 const DAY = GRASS_TONES;
 const ROOT = PLANT_COLORS.root;
@@ -95,6 +100,7 @@ export interface GrassOptions {
 interface Blade extends BladeLayout, AnimalPlant {
   lean: number;
   flat: number;
+  canOcclude: boolean;
 }
 interface WildFlower extends WildflowerLayout, AnimalPlant {
   lean: number;
@@ -117,6 +123,25 @@ interface Particle {
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+
+function sameNums(a: readonly number[], b: readonly number[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+// Compare MeadowEcology by value so deserialized storage snapshots do not rebuild plants.
+function ecologyEqual(a: MeadowEcology | undefined, b: MeadowEcology | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.steps === b.steps &&
+    a.lastSpreadAt === b.lastSpreadAt &&
+    sameNums(a.flowerSpecies, b.flowerSpecies) &&
+    sameNums(a.grassSpecies, b.grassSpecies) &&
+    sameNums(a.regrowth, b.regrowth)
+  );
+}
 
 export interface GrassEngine {
   setColumns(columns: number[]): void;
@@ -169,7 +194,10 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   let H = 0;
   let img: ImageData;
   let px: Uint8ClampedArray;
+  let px32: Uint32Array;
   let foregroundGrass = new Uint8Array(0);
+  let dirtBottom: RGBA[] = [];
+  let dirtSurface: RGBA[] = [];
   let recordingGrass = false;
   let blades: Blade[] = [];
   let flowers: WildFlower[] = [];
@@ -179,9 +207,11 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   const scars: { x: number; r: number }[] = [];
   let tick = 0;
   let raf = 0;
+  let inFrame = false;
+  let lastTime = 0;
+  let acc = 0;
   let ptr: { x: number; y: number } | null = null;
   let lastPointerAt = 0;
-  let skip = false;
   let destroyed = false;
 
   function put(x: number, y: number, c: RGBA, a?: number) {
@@ -223,6 +253,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       velocity: 0,
       eaten: 0,
       regrowAt: 0,
+      canOcclude: b.kind !== 'moss' && hash01(b.x, o.seed + 211) < 0.5,
     }));
     flowers = layoutWildflowers(W, o.seed, o.flowerEvery, ecology).map((f) => ({
       ...f,
@@ -253,7 +284,9 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     ctx.imageSmoothingEnabled = false;
     img = ctx.createImageData(W, H);
     px = img.data;
+    px32 = new Uint32Array(px.buffer);
     foregroundGrass = new Uint8Array(W * H);
+    buildDirtCache();
     rebuildPlants();
     bees = layoutBees(W, o.seed, o.bees);
     actors = syncActors(actors, o.animals, W, Date.now());
@@ -321,15 +354,25 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
           affectingAnimals.push(a);
       }
       for (const b of blades) {
-        const p = targetPose(b.x, H - bladeH(b), ptr);
-        b.lean = springStep(b.lean, p.lean, reduced);
-        b.flat = springStep(b.flat, p.flat, reduced);
+        if (ptr && Math.abs(b.x - ptr.x) <= APPROACH_RADIUS) {
+          const p = targetPose(b.x, H - bladeH(b), ptr);
+          b.lean = springStep(b.lean, p.lean, reduced);
+          b.flat = springStep(b.flat, p.flat, reduced);
+        } else if (b.lean !== 0 || b.flat !== 0) {
+          b.lean = springStep(b.lean, 0, reduced);
+          b.flat = springStep(b.flat, 0, reduced);
+        }
         stepPlantSpring(b, affectingAnimals, reduced);
       }
       for (const f of flowers) {
-        const p = targetPose(f.x, H - flowerStem(f), ptr);
-        f.lean = springStep(f.lean, p.lean, reduced);
-        f.flat = springStep(f.flat, p.flat, reduced);
+        if (ptr && Math.abs(f.x - ptr.x) <= APPROACH_RADIUS) {
+          const p = targetPose(f.x, H - flowerStem(f), ptr);
+          f.lean = springStep(f.lean, p.lean, reduced);
+          f.flat = springStep(f.flat, p.flat, reduced);
+        } else if (f.lean !== 0 || f.flat !== 0) {
+          f.lean = springStep(f.lean, 0, reduced);
+          f.flat = springStep(f.flat, 0, reduced);
+        }
         stepPlantSpring(f, affectingAnimals, reduced);
       }
       for (let q = parts.length - 1; q >= 0; q--) {
@@ -431,7 +474,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       const bp = bump(y);
       const off =
         side * Math.round(t * t * curve) +
-        Math.round(w * Math.pow(t, 1.5) * wsc) +
+        Math.round(w * t * Math.sqrt(t) * wsc) +
         Math.round(lean * bp) +
         Math.round(away * flat * 2.6 * bp) +
         Math.round(bend * t);
@@ -443,8 +486,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     return tipX;
   }
 
-  function drawBlade(b: Blade) {
-    const fullH = bladeH(b);
+  function drawBlade(b: Blade, fullH: number) {
     const hh = b.eaten > 0 && fullH > 3 ? Math.max(3, fullH - b.eaten) : fullH;
     if (!hh) return;
     const cols = DAY[b.tone % DAY.length];
@@ -498,7 +540,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
         const bp = bump(y);
         const off =
           b.side * Math.round(t * t * b.curve) +
-          Math.round(w * Math.pow(t, 1.5) * wsc) +
+          Math.round(w * t * Math.sqrt(t) * wsc) +
           Math.round(b.lean * bp) +
           Math.round(away * b.flat * 2.6 * bp) +
           Math.round(b.bend * t);
@@ -547,7 +589,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       const bp = bump(yy);
       const off =
         f.side * Math.round(tt * tt * recipe.curve * f.curve) +
-        Math.round(w2 * Math.pow(tt, 1.5) * (1 + st / 24)) +
+        Math.round(w2 * tt * Math.sqrt(tt) * (1 + st / 24)) +
         Math.round(f.lean * bp) +
         Math.round(f.bend * tt) +
         (f.lean ? Math.round(Math.sign(f.lean) * f.flat * 2.6 * bp) : 0);
@@ -576,16 +618,14 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   }
 
   function draw() {
-    px.fill(0);
-    foregroundGrass.fill(0);
+    px32.fill(0);
     const hasBackgroundAnimals = actors.some((a) => a.behindGrass);
+    if (hasBackgroundAnimals) foregroundGrass.fill(0);
     for (const b of blades) {
-      recordingGrass =
-        hasBackgroundAnimals &&
-        b.kind !== 'moss' &&
-        bladeH(b) >= LONG_GRASS_H &&
-        hash01(b.x, o.seed + 211) < 0.5;
-      drawBlade(b);
+      const fullH = bladeH(b);
+      if (!fullH) continue;
+      recordingGrass = hasBackgroundAnimals && b.canOcclude && fullH >= LONG_GRASS_H;
+      drawBlade(b, fullH);
     }
     recordingGrass = false;
     for (const f of flowers) drawFlower(f);
@@ -608,25 +648,39 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     ctx.putImageData(img, 0, 0);
   }
 
-  /** Footer dirt: always 1-2 world px with irregular grass tufts mixed into soil. */
-  function drawDirt() {
+  function buildDirtCache() {
     const seed = o.seed;
-    const surface = (x: number): RGBA => {
+    dirtBottom = new Array(W);
+    dirtSurface = new Array(W);
+    for (let x = 0; x < W; x++) {
+      dirtBottom[x] = hash01(x, seed + 3) < 0.08 ? ROOT : DIRT[(x & 7) === 3 ? 1 : 0];
       const u = hash01(x, seed);
       const prev = hash01(x - 1, seed);
       const prev2 = hash01(x - 2, seed);
       const inTuft = u < 0.36 || (prev < 0.36 && u < 0.7) || (prev2 < 0.36 && prev < 0.7 && u < 0.52);
-      if (!inTuft) return DIRT[(x + (x >> 2)) & 1];
-      const g = hash01(x, seed + 17);
-      if (g < 0.2) return ROOT;
-      if (g < 0.46) return DAY[0].base;
-      if (g < 0.68) return DAY[1].mid;
-      if (g < 0.86) return DAY[2].mid;
-      return DAY[0].tip;
-    };
+      if (!inTuft) {
+        dirtSurface[x] = DIRT[(x + (x >> 2)) & 1];
+      } else {
+        const g = hash01(x, seed + 17);
+        dirtSurface[x] =
+          g < 0.2
+            ? ROOT
+            : g < 0.46
+              ? DAY[0].base
+              : g < 0.68
+                ? DAY[1].mid
+                : g < 0.86
+                  ? DAY[2].mid
+                  : DAY[0].tip;
+      }
+    }
+  }
+
+  /** Footer dirt: always 1-2 world px with irregular grass tufts mixed into soil. */
+  function drawDirt() {
     for (let x = 0; x < W; x++) {
-      put(x, H - 1, hash01(x, seed + 3) < 0.08 ? ROOT : DIRT[(x & 7) === 3 ? 1 : 0]);
-      put(x, H - 2, surface(x));
+      put(x, H - 1, dirtBottom[x]);
+      put(x, H - 2, dirtSurface[x]);
     }
     for (let i = scars.length - 1; i >= 0; i--) {
       const sc = scars[i];
@@ -641,17 +695,36 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     }
   }
 
-  function frame() {
+  function frame(ts?: number) {
     raf = 0;
     if (destroyed) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
-    const idle = performance.now() - lastPointerAt > 1500 && !parts.length;
-    skip = idle ? !skip : false;
-    if (!skip) {
-      step(1);
-      draw();
+    if (typeof document !== 'undefined' && document.hidden) {
+      lastTime = 0;
+      acc = 0;
+      return;
     }
-    if (needsFrames()) raf = requestAnimationFrame(frame);
+    const now = typeof ts === 'number' && Number.isFinite(ts) ? ts : performance.now();
+    if (lastTime === 0) {
+      lastTime = now;
+    } else {
+      const dt = clamp(now - lastTime, 0, MAX_FRAME_DT);
+      lastTime = now;
+      acc += dt;
+    }
+    const idle = now - lastPointerAt > 1500 && !parts.length;
+    const minDraw = idle ? IDLE_DRAW_MS : STEP_MS;
+    inFrame = true;
+    try {
+      if (acc + FRAME_TOLERANCE_MS >= minDraw) {
+        const steps = Math.min(MAX_STEPS, Math.floor((acc + FRAME_TOLERANCE_MS) / STEP_MS));
+        acc = Math.min(acc - steps * STEP_MS, STEP_MS);
+        step(steps);
+        draw();
+      }
+    } finally {
+      inFrame = false;
+    }
+    if (!destroyed && !raf && needsFrames()) raf = requestAnimationFrame(frame);
   }
   function needsFrames() {
     if (o.still) return parts.length > 0;
@@ -662,11 +735,16 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     return blades.some((b) => b.lean !== 0 || b.flat !== 0) || ptr !== null;
   }
   function start() {
-    if (!raf && !destroyed) raf = requestAnimationFrame(frame);
+    if (!raf && !inFrame && !destroyed && needsFrames()) {
+      lastTime = 0;
+      raf = requestAnimationFrame(frame);
+    }
   }
   function stop() {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    lastTime = 0;
+    acc = 0;
   }
 
   function onWinMove(e: PointerEvent) {
@@ -786,7 +864,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       }
     },
     setEcology(nextEcology) {
-      if (nextEcology === ecology) return;
+      if (ecologyEqual(nextEcology, ecology)) return;
       ecology = nextEcology;
       if (W > 0) {
         rebuildPlants();

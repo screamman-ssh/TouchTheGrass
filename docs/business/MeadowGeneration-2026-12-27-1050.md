@@ -18,6 +18,7 @@ Touch The Grass grows a shared pixel-art meadow across your browser tabs on the 
 - Placing an egg in the meadow makes it wobble and hatch into a wandering animal that persists across reloads (up to 24 animals in the meadow).
 - Each animal is randomly placed either behind or in front of the long grass. It keeps that layer while moving and after reloads. Animals behind the grass remain partly visible and can still be picked up with the hand tool.
 - Clicking an animal or the small area immediately around it with the hand tool returns it to an unplaced egg of the same species without removing the grass underneath. Scissors always leave animals alone.
+- Opening the Toolbox shows an **In meadow** list of placed animals and unhatched eggs with a two-step **Remove** confirmation to permanently remove an individual animal without affecting the grass underneath.
 
 ## Animal Interactions
 - All animals part the grass as they pass, and the grass springs back afterward.

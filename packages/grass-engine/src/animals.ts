@@ -435,6 +435,8 @@ export function stepPlantSpring(plant: AnimalPlant, actors: readonly AnimalActor
     }
   }
 
+  if (actors.length === 0 && plant.bend === 0 && plant.velocity === 0) return;
+
   let target = 0;
   for (const a of actors) {
     if (!a.hatched || a.phase === 'egg') continue;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ANIMAL_KINDS, initialEcology, type MeadowAnimal } from '@ttg/core';
 import { syncActors } from './animals';
 import { createGrass, type GrassEngine } from './engine';
@@ -301,5 +301,249 @@ describe('animal depth among long grass', () => {
     }
     expect(found).toBe(true);
     s.engine.destroy();
+  });
+});
+
+describe('fixed-timestep loop and rAF safety', () => {
+  installDomStubs();
+
+  function withManualRaf() {
+    const g = globalThis as typeof globalThis & {
+      requestAnimationFrame: typeof requestAnimationFrame;
+      cancelAnimationFrame: typeof cancelAnimationFrame;
+    };
+    const origRaf = g.requestAnimationFrame;
+    const origCancel = g.cancelAnimationFrame;
+    let nextId = 1;
+    const pending = new Map<number, FrameRequestCallback>();
+    g.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      const id = nextId++;
+      pending.set(id, cb);
+      return id;
+    }) as typeof requestAnimationFrame;
+    g.cancelAnimationFrame = ((id: number) => {
+      pending.delete(id);
+    }) as typeof cancelAnimationFrame;
+    return {
+      pending,
+      flush(ts: number) {
+        const cbs = Array.from(pending.values());
+        pending.clear();
+        for (const cb of cbs) cb(ts);
+      },
+      restore() {
+        g.requestAnimationFrame = origRaf;
+        g.cancelAnimationFrame = origCancel;
+      },
+    };
+  }
+
+  it('never leaks duplicate rAF loops when animals peck, nibble, or hatch', () => {
+    const raf = withManualRaf();
+    try {
+      const now = Date.now();
+      const animals: MeadowAnimal[] = [
+        { id: 'chick-1', kind: 'chicken', x: 100, placedAt: now - 10_000, hatchedAt: now - 5000 },
+        { id: 'duck-1', kind: 'duckling', x: 180, placedAt: now - 10_000, hatchedAt: now - 5000 },
+        { id: 'rabbit-1', kind: 'rabbit', x: 260, placedAt: now - 10_000, hatchedAt: now - 5000 },
+        { id: 'turtle-1', kind: 'turtle', x: 340, placedAt: now - 10_000, hatchedAt: now - 5000 },
+        { id: 'egg-1', kind: 'frog', x: 420, placedAt: now, hatchedAt: now + 10 },
+      ];
+      const engine = createGrass(fakeCanvas(), {
+        coverage: 0.9,
+        still: false,
+        pointer: null,
+        wind: true,
+        animals,
+      });
+      let maxPending = raf.pending.size;
+      let ts = 1000;
+      for (let i = 0; i < 600; i++) {
+        ts += 1000 / 60;
+        raf.flush(ts);
+        if (raf.pending.size > maxPending) maxPending = raf.pending.size;
+      }
+      expect(maxPending).toBe(1);
+      expect(raf.pending.size).toBe(1);
+      engine.destroy();
+      expect(raf.pending.size).toBe(0);
+    } finally {
+      raf.restore();
+    }
+  });
+
+  it('caps draw rate at 120Hz and clamps large tab-return gaps', () => {
+    const raf = withManualRaf();
+    try {
+      let draws = 0;
+      const canvas = fakeCanvas();
+      const origGetCtx = canvas.getContext;
+      canvas.getContext = (() => {
+        const ctx = (origGetCtx as unknown as () => Record<string, unknown>)();
+        return {
+          ...ctx,
+          putImageData: () => {
+            draws++;
+          },
+        };
+      }) as unknown as HTMLCanvasElement['getContext'];
+
+      const engine = createGrass(canvas, {
+        coverage: 0.8,
+        still: false,
+        pointer: null,
+        wind: true,
+      });
+      engine.setPointer(100, 100);
+      draws = 0;
+
+      // 120Hz for 1 simulated second (120 frames at 8.333ms) should draw at most ~60 times.
+      let ts = performance.now();
+      raf.flush(ts);
+      for (let i = 0; i < 120; i++) {
+        ts += 1000 / 120;
+        raf.flush(ts);
+      }
+      expect(draws).toBeGreaterThanOrEqual(55);
+      expect(draws).toBeLessThanOrEqual(62);
+
+      // A huge 10-second gap (returning to a hidden tab) clamps cleanly to a single frame draw.
+      draws = 0;
+      ts += 10_000;
+      raf.flush(ts);
+      expect(draws).toBe(1);
+
+      engine.destroy();
+    } finally {
+      raf.restore();
+    }
+  });
+
+  it('ignores cloned identical ecology snapshots without redrawing', () => {
+    let draws = 0;
+    const canvas = fakeCanvas();
+    const origGetCtx = canvas.getContext;
+    canvas.getContext = (() => {
+      const ctx = (origGetCtx as unknown as () => Record<string, unknown>)();
+      return {
+        ...ctx,
+        putImageData: () => {
+          draws++;
+        },
+      };
+    }) as unknown as HTMLCanvasElement['getContext'];
+
+    const eco = initialEcology(11, 1000);
+    const engine = createGrass(canvas, {
+      coverage: 0.7,
+      ecology: eco,
+      still: true,
+      pointer: null,
+      wind: false,
+    });
+    draws = 0;
+    engine.setEcology(JSON.parse(JSON.stringify(eco)));
+    expect(draws).toBe(0);
+    engine.destroy();
+  });
+
+  function timingHarness(idle: boolean) {
+    const raf = withManualRaf();
+    let steps = 0;
+    let draws = 0;
+    const wallTime = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => {
+      steps++;
+      return wallTime;
+    });
+    const perf = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const canvas = fakeCanvas(160, 100);
+    const ctx = canvas.getContext('2d')!;
+    ctx.putImageData = () => {
+      draws++;
+    };
+    canvas.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
+    const engine = createGrass(canvas, { coverage: 0.5, still: false, pointer: null, wind: true });
+
+    return {
+      frame(ts: number) {
+        if (!idle) {
+          perf.mockReturnValue(ts);
+          engine.setPointer(null);
+        }
+        steps = 0;
+        draws = 0;
+        raf.flush(ts);
+        expect(draws).toBe(steps > 0 ? 1 : 0);
+        return steps;
+      },
+      close() {
+        engine.destroy();
+        clock.mockRestore();
+        perf.mockRestore();
+        raf.restore();
+      },
+    };
+  }
+
+  describe.each([false, true])('stable frame cadence (idle: %s)', (idle) => {
+    it.each([30, 60, 75, 120, 144])('keeps consistent speed and cadence at %i Hz', (hz) => {
+      for (const mode of ['exact', 'below', 'above', 'alternating', 'random'] as const) {
+        const h = timingHarness(idle);
+        try {
+          const start = 10_000;
+          h.frame(start);
+          let seed = 7;
+          const sequence: number[] = [];
+          for (let i = 1; i <= hz * 3; i++) {
+            seed = (seed * 16807) % 2147483647;
+            const jitter =
+              mode === 'below'
+                ? -0.000001
+                : mode === 'above'
+                  ? 0.000001
+                  : mode === 'alternating'
+                    ? i % 2 === 1
+                      ? -0.3
+                      : 0.3
+                    : mode === 'random'
+                      ? (seed / 2147483647) * 2 - 1
+                      : 0;
+            sequence.push(h.frame(start + (i * 1000) / hz + jitter));
+          }
+          const total = sequence.reduce((sum, n) => sum + n, 0);
+          expect(Math.abs(total - 180)).toBeLessThanOrEqual(1);
+          if (hz === 30) {
+            expect(sequence).toEqual(Array(sequence.length).fill(2));
+          } else if (hz === 60) {
+            expect(sequence).toEqual(sequence.map((_, i) => (idle ? (i % 2 === 1 ? 2 : 0) : 1)));
+          } else if (idle) {
+            expect(sequence.every((n) => n === 0 || n === 2)).toBe(true);
+            expect(sequence.filter((n) => n > 0)).toHaveLength(90);
+          } else {
+            expect(sequence.every((n) => n === 0 || n === 1)).toBe(true);
+          }
+        } finally {
+          h.close();
+        }
+      }
+    });
+
+    it('waits until the next frame is due and preserves early-frame time debt', () => {
+      const h = timingHarness(idle);
+      try {
+        const interval = (1000 / 60) * (idle ? 2 : 1);
+        const expected = idle ? 2 : 1;
+        let ts = 10_000;
+        expect(h.frame(ts)).toBe(0);
+        expect(h.frame((ts += interval - 3))).toBe(0);
+        expect(h.frame((ts += 2))).toBe(expected);
+        expect(h.frame(ts)).toBe(0);
+        expect(h.frame((ts += 2))).toBe(0);
+        expect(h.frame((ts += interval - 1))).toBe(expected);
+      } finally {
+        h.close();
+      }
+    });
   });
 });

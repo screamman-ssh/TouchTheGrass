@@ -8,9 +8,10 @@ import {
   pickAnimalKind,
   pickupAnimal,
   placeEgg,
+  removeAnimal,
   totalEggs,
 } from './meadow';
-import { normalize } from './state';
+import { normalize, reduce } from './state';
 
 const T0 = new Date(2026, 11, 27, 10, 0).getTime();
 
@@ -150,5 +151,59 @@ describe('legacy garden migration', () => {
 
     const reloaded = normalize({ meadow: migrated } as never, T0);
     expect(totalEggs(reloaded.meadow)).toBe(111);
+  });
+});
+
+describe('permanent animal removal', () => {
+  it('removes a hatched animal or unhatched egg without returning an egg or touching other animals', () => {
+    let m = emptyMeadow();
+    m = awardEgg(m, 'frog').meadow;
+    m = awardEgg(m, 'rabbit').meadow;
+    m = placeEgg(m, 'frog', 100, T0);
+    m = placeEgg(m, 'rabbit', 220, T0 + 1000);
+    expect(m.animals).toHaveLength(2);
+    expect(totalEggs(m)).toBe(0);
+
+    const frogId = m.animals[0].id;
+    const rabbitId = m.animals[1].id;
+
+    // Unknown id is a no-op.
+    expect(removeAnimal(m, 'missing')).toBe(m);
+
+    // Removing one animal leaves eggs at 0 and keeps the other animal intact.
+    const afterOne = removeAnimal(m, frogId);
+    expect(afterOne.animals.map((a) => a.id)).toEqual([rabbitId]);
+    expect(afterOne.eggs.frog).toBe(0);
+    expect(totalEggs(afterOne)).toBe(0);
+
+    // Also removes an unhatched placed egg cleanly.
+    const afterTwo = removeAnimal(afterOne, rabbitId);
+    expect(afterTwo.animals).toHaveLength(0);
+    expect(totalEggs(afterTwo)).toBe(0);
+  });
+
+  it('reduces removeAnimal without touching grass columns and blocks it when disabled', () => {
+    let s = normalize({}, T0);
+    s = {
+      ...s,
+      grassState: { ...s.grassState, columns: s.grassState.columns.map(() => 0.75) },
+      meadow: {
+        eggs: { ...s.meadow.eggs, frog: 1 },
+        animals: [
+          { id: 'frog-1', kind: 'frog', x: 120, placedAt: T0 - 5000, hatchedAt: T0 - 2000 },
+          { id: 'snail-1', kind: 'snail', x: 240, placedAt: T0, hatchedAt: T0 + 2800 },
+        ],
+      },
+    };
+    const colsBefore = s.grassState.columns.slice();
+
+    const removed = reduce(s, { type: 'removeAnimal', id: 'frog-1' }, T0 + 10);
+    expect(removed.meadow.animals.map((a) => a.id)).toEqual(['snail-1']);
+    expect(removed.meadow.eggs.frog).toBe(1);
+    expect(removed.grassState.columns).toEqual(colsBefore);
+
+    const disabled = { ...removed, settings: { ...removed.settings, extensionEnabled: false } };
+    const blocked = reduce(disabled, { type: 'removeAnimal', id: 'snail-1' }, T0 + 20);
+    expect(blocked.meadow.animals.map((a) => a.id)).toEqual(['snail-1']);
   });
 });
