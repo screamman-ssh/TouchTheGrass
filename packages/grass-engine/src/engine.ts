@@ -7,7 +7,7 @@ import {
   type MeadowEcology,
   type WindSpeed,
 } from '@ttg/core';
-import { actorFrame, stepActor, syncActors, type AnimalActor } from './animals';
+import { ANIMAL_MARGIN, actorFrame, stepActor, syncActors, type AnimalActor } from './animals';
 import {
   layoutBees,
   layoutBlades,
@@ -260,8 +260,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
         const res = stepActor(a, W, now, reduced);
         if (res.justHatched) {
           const cols = ANIMAL_EGG_COLORS[a.kind];
-          spawn(5, a.x, H - DIRT_H - 4, hexRgba(cols.shell), 5, -1.6, 0.14, 22);
-          spawn(3, a.x, H - DIRT_H - 5, EGG_SPARK, 4, -1.9, 0.12, 18);
+          spawn(5, a.x, H - DIRT_H - 2, hexRgba(cols.shell), 3, -1.6, 0.07, 16, 0.5);
+          spawn(3, a.x, H - DIRT_H - 3, EGG_SPARK, 2, -1.9, 0.06, 14, 0.5);
         }
       }
     }
@@ -547,13 +547,23 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     }, 80);
   }
 
-  function spawn(n: number, x: number, y: number, c: RGBA, spread: number, vy: number, g: number, life = 24) {
+  function spawn(
+    n: number,
+    x: number,
+    y: number,
+    c: RGBA,
+    spread: number,
+    vy: number,
+    g: number,
+    life = 24,
+    speed = 1,
+  ) {
     for (let i = 0; i < n; i++)
       parts.push({
         x: x + (Math.random() - 0.5) * spread,
         y,
-        vx: (Math.random() - 0.5) * 0.8,
-        vy: vy + Math.random() * -0.6,
+        vx: (Math.random() - 0.5) * 0.8 * speed,
+        vy: (vy + Math.random() * -0.6) * speed,
         g,
         c,
         life,
@@ -661,10 +671,10 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     },
     placeEggAt(cssX) {
       if (W <= 0) return null;
-      const pad = 10 * PIXEL;
+      const pad = ANIMAL_MARGIN * PIXEL;
       const maxCss = Math.max(pad, W * PIXEL - pad);
       const clamped = clamp(Math.round(cssX), pad, maxCss);
-      spawn(4, clamped / PIXEL, H - 3, EGG_SPARK, 4, -1.1, 0.12, 16);
+      spawn(4, clamped / PIXEL, H - 3, EGG_SPARK, 2, -1.1, 0.06, 12, 0.5);
       o.onPlaceEgg?.(clamped);
       return clamped;
     },
@@ -673,23 +683,25 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       const r = canvas.getBoundingClientRect();
       const wx = (cssX - r.left) / PIXEL;
       const wy = (cssY - r.top) / PIXEL;
+      let nearby: string | null = null;
       for (let i = actors.length - 1; i >= 0; i--) {
         const a = actors[i];
         const spr = animalPixels(a.kind, actorFrame(a, tick));
         const cx = Math.round(a.x) + a.wobbleX;
         const ox = cx - (spr.w >> 1);
         const oy = H - DIRT_H - spr.h + 1 - a.hopY;
-        if (wx >= ox - 1 && wx <= ox + spr.w + 1 && wy >= oy - 1 && wy <= oy + spr.h + 1) {
-          return a.id;
+        if (wx >= ox && wx < ox + spr.w && wy >= oy && wy < oy + spr.h) return a.id;
+        if (!nearby && wx >= ox - 2 && wx < ox + spr.w + 2 && wy >= oy - 2 && wy < oy + spr.h + 2) {
+          nearby = a.id;
         }
       }
-      return null;
+      return nearby;
     },
     pickupAnimalAt(cssX, cssY) {
       const id = api.animalAt(cssX, cssY);
       if (!id) return null;
       const a = actors.find((item) => item.id === id);
-      if (a) spawn(4, a.x, H - DIRT_H - 4, EGG_SPARK, 4, -1.2, 0.12, 16);
+      if (a) spawn(4, a.x, H - DIRT_H - 2, EGG_SPARK, 2, -1.2, 0.06, 12, 0.5);
       return id;
     },
     resize: onResize,

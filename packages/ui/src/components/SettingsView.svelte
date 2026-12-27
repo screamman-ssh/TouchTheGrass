@@ -270,7 +270,7 @@
     </section>
 
     <section class="card pxb">
-      <h2><Spr animal="frog" frame="egg" scale={2} />{t('set.eggPick')}</h2>
+      <h2><Spr animal="frog" frame="egg" scale={4} />{t('set.eggPick')}</h2>
       <div class="setrow">
         <div class="seg" role="group" aria-label={t('set.eggPick')}>
           {#each EGG_PICKS as pick}

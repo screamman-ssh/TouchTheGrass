@@ -17,16 +17,16 @@ export interface AnimalActor {
   age: number;
 }
 
-const MARGIN = 10;
+export const ANIMAL_MARGIN = 5;
 
 const SPEED: Record<AnimalKind, number> = {
-  frog: 0.34,
-  chicken: 0.18,
-  duckling: 0.15,
-  rabbit: 0.36,
-  turtle: 0.07,
-  snail: 0.05,
-  hedgehog: 0.12,
+  frog: 0.2,
+  chicken: 0.12,
+  duckling: 0.1,
+  rabbit: 0.22,
+  turtle: 0.05,
+  snail: 0.035,
+  hedgehog: 0.08,
 };
 
 const IS_HOPPER = new Set<AnimalKind>(['frog', 'rabbit']);
@@ -35,7 +35,7 @@ const IS_FLAPPER = new Set<AnimalKind>(['chicken', 'duckling']);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 function bounds(worldW: number): [number, number] {
-  const m = Math.min(MARGIN, Math.max(2, Math.floor(worldW / 4)));
+  const m = Math.min(ANIMAL_MARGIN, Math.max(2, Math.floor(worldW / 4)));
   return [m, Math.max(m, worldW - m)];
 }
 
@@ -165,7 +165,7 @@ export function stepActor(
     }
     if (IS_HOPPER.has(a.kind) && a.phaseTotal > 0) {
       const p = 1 - a.timer / a.phaseTotal;
-      a.hopY = Math.round(Math.sin(Math.PI * p) * 4);
+      a.hopY = Math.round(Math.sin(Math.PI * p) * 2);
     } else {
       a.hopY = 0;
     }

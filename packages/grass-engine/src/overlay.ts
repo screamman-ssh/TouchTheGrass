@@ -42,6 +42,7 @@ import {
   type VisibleCountdown,
 } from '@ttg/core';
 import { createGrass, type EngineMode, type GrassEngine } from './engine';
+import { PIXEL } from './physics';
 import { TOOL_META, animalSprite, spriteDataURL, toolSprite } from './sprites';
 
 export interface OverlayOptions {
@@ -99,7 +100,7 @@ function sprHTML(name: string, frame = 0, scale = 3, size?: number) {
   const h = size ?? s.h;
   return `<img class="spr" alt="" draggable="false" src="${s.src}" width="${w}" height="${h}" style="image-rendering:pixelated">`;
 }
-function eggSpr(kind: AnimalKind, scale = 3) {
+function eggSpr(kind: AnimalKind, scale = 6) {
   const key = `egg:${kind}:${scale}`;
   let hit = urlCache.get(key);
   if (!hit) {
@@ -109,7 +110,7 @@ function eggSpr(kind: AnimalKind, scale = 3) {
   }
   return hit;
 }
-function eggHTML(kind: AnimalKind, scale = 3) {
+function eggHTML(kind: AnimalKind, scale = 6) {
   const s = eggSpr(kind, scale);
   return `<img class="spr" alt="" draggable="false" src="${s.src}" width="${s.w}" height="${s.h}" style="image-rendering:pixelated">`;
 }
@@ -281,7 +282,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
       const n = state.meadow.eggs[k] ?? 0;
       const on = egg === k;
       const disabled = !n || meadowFull;
-      return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${disabled ? 'disabled' : ''} aria-pressed="${on}" data-egg="${k}">${eggHTML(k, 3)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
+      return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${disabled ? 'disabled' : ''} aria-pressed="${on}" data-egg="${k}">${eggHTML(k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
     }).join('');
     const hint = meadowFull ? t('box.meadowFull') : t('box.hint');
     pop.innerHTML = `<div class="tp-head"><span>${sprHTML('toolbox', 2, 3)}</span><b class="display" style="font-size:20px">${esc(t('box.title'))}</b><button type="button" class="icon-btn tp-x" aria-label="${esc(t('box.close'))}">✕</button></div>
@@ -298,7 +299,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     const done = session?.awarded;
     const cov = Math.round(coverage(state.grassState.columns) * 100);
     const name = mode === 'place' ? t('tool.place') : t(`tool.${mode as Tool}`);
-    const icon = mode === 'place' && state.meta.egg ? eggHTML(state.meta.egg, 3) : sprHTML(mode, 0, 1);
+    const icon = mode === 'place' && state.meta.egg ? eggHTML(state.meta.egg) : sprHTML(mode, 0, 1);
     hud.innerHTML = `${icon}<div><div class="mode">${esc(name)}</div><div class="sub">${esc(t(`hud.${mode as 'scissors'}`))}</div></div>
 <div class="meter" role="img" aria-label="${esc(t('rem.grass', { n: cov }))}"><i style="width:${cov}%"></i></div>
 <div class="ring" style="--p:${done ? 100 : pct}%" aria-label="${esc(t('hud.break'))} ${done ? 15 : Math.floor(ms / 1000)}/15 s"><b>${done ? '✓' : Math.max(0, 15 - Math.floor(ms / 1000))}</b></div>
@@ -376,7 +377,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
       nudge.setAttribute('aria-label', t('rew.titleKind', { kind: t(kindKey(claimed!)) }));
       const cut = lastCut ? esc(t('rew.cut', lastCut)) : '';
       nudge.innerHTML = `${closeBtn('hide-reward')}
-<div class="row"><div class="art">${eggHTML(claimed!, 3)}</div><div><h3>${esc(t('rew.titleKind', { kind: t(kindKey(claimed!)) }))}</h3>${cut ? `<p>${cut}</p>` : ''}</div></div>
+<div class="row"><div class="art">${eggHTML(claimed!)}</div><div><h3>${esc(t('rew.titleKind', { kind: t(kindKey(claimed!)) }))}</h3>${cut ? `<p>${cut}</p>` : ''}</div></div>
 <div class="actions"><button type="button" class="btn sm" data-act="hide-reward">${esc(t('rew.keep'))}</button></div>`;
       const dwell = confirmQuick ? REWARD_CONFIRM_MS : REWARD_AUTO_DISMISS_MS;
       confirmQuick = false;
@@ -394,7 +395,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
       const full = totalEggs(state.meadow) >= MAX_EGGS;
       const kinds = ANIMAL_KINDS.map((k) => {
         const name = esc(t(kindKey(k)));
-        return `<button type="button" data-claim="${k}" title="${name}" aria-label="${name}">${eggHTML(k, 3)}</button>`;
+        return `<button type="button" data-claim="${k}" title="${name}" aria-label="${name}">${eggHTML(k)}</button>`;
       }).join('');
       const extra = full
         ? ''
@@ -403,7 +404,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
 <div class="kinds">${kinds}</div>
 <div class="reward-extra"><button type="button" class="linkish" data-act="always-random">${esc(t('rew.alwaysRandom'))}</button></div>`;
       nudge.innerHTML = `${closeBtn('hide-reward')}
-<div class="row"><div class="art">${eggHTML('frog', 3)}</div><div><h3>${esc(t('rew.title'))}</h3><p>${esc(full ? t('rew.full') : t('rew.body'))}</p></div></div>
+<div class="row"><div class="art">${eggHTML('frog')}</div><div><h3>${esc(t('rew.title'))}</h3><p>${esc(full ? t('rew.full') : t('rew.body'))}</p></div></div>
 ${extra}
 <div class="actions"><button type="button" class="btn sm" data-act="surprise">${esc(t('rew.keep'))}</button></div>`;
       if (!full) startChooseClock();
@@ -429,7 +430,7 @@ ${extra}
     shownCursor = [name, frame, kind];
     const size = state.settings.toolSize;
     if (name === 'egg' && kind) {
-      const sc = Math.max(3, cursorScaleFor('arrow', size));
+      const sc = Math.max(PIXEL, cursorScaleFor('arrow', size));
       const s = eggSpr(kind, sc);
       cursor.innerHTML = eggHTML(kind, sc);
       cursor.style.marginLeft = `${-Math.round(s.w / 2)}px`;

@@ -61,7 +61,7 @@ export function animalSprite(
 ): HTMLCanvasElement {
   const grid = ANIMAL_SPRITES[kind]?.[frame];
   if (!grid) throw new Error(`no animal sprite ${kind}:${frame}`);
-  return gridCanvas(grid, ANIMAL_PALETTE, opts.scale ?? 3);
+  return gridCanvas(grid, ANIMAL_PALETTE, opts.scale ?? 6);
 }
 
 export function spriteDataURL(canvas: HTMLCanvasElement): string {

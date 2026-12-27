@@ -67,9 +67,14 @@ describe('animal sprites', () => {
     for (const kind of ANIMAL_KINDS) {
       for (const frame of frames) {
         const grid = ANIMAL_SPRITES[kind][frame];
-        expect(grid.length, `empty grid for ${kind}:${frame}`).toBeGreaterThanOrEqual(8);
         const w = grid[0].length;
-        expect(w).toBeGreaterThanOrEqual(8);
+        if (frame === 'egg') {
+          expect([w, grid.length]).toEqual([4, 5]);
+        } else {
+          const longest = Math.max(w, grid.length);
+          expect(longest).toBeGreaterThanOrEqual(6);
+          expect(longest).toBeLessThanOrEqual(10);
+        }
         for (const row of grid) {
           expect(row.length).toBe(w);
           for (const ch of row) {
@@ -77,6 +82,13 @@ describe('animal sprites', () => {
             expect(ANIMAL_PALETTE[ch], `missing ANIMAL_PALETTE[${ch}] in ${kind}:${frame}`).toMatch(hex);
           }
         }
+      }
+    }
+  });
+  it('keeps every animation frame distinct from the idle pose', () => {
+    for (const kind of ANIMAL_KINDS) {
+      for (const frame of ['blink', 'move', 'action'] as const) {
+        expect(ANIMAL_SPRITES[kind][frame]).not.toEqual(ANIMAL_SPRITES[kind].idle);
       }
     }
   });

@@ -124,7 +124,7 @@
     <span class="d">&nbsp;</span>
   </div>
   <div class="m pxb">
-    <span class="k"><Spr animal="frog" frame="egg" scale={2} />{t('stats.eggs')}</span>
+    <span class="k"><Spr animal="frog" frame="egg" scale={4} />{t('stats.eggs')}</span>
     <span class="v">{totals.eggs}</span>
     <span class="d">{t('stats.week')}: {week.reduce((s, d) => s + d.eggsEarned, 0)}</span>
   </div>

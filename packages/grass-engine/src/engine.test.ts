@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initialEcology } from '@ttg/core';
+import { ANIMAL_KINDS, initialEcology } from '@ttg/core';
 import { createGrass, type GrassEngine } from './engine';
 
 function installDomStubs() {
@@ -124,6 +124,56 @@ describe('ecology updates in engine', () => {
     engine.setEcology(eco1);
     engine.setEcology(eco2);
     expect(engine.getColumns()).toEqual(columns);
+    engine.destroy();
+  });
+});
+
+describe('tiny animal hit testing', () => {
+  installDomStubs();
+
+  it('picks up every animal and egg from nearby clicks but ignores distant clicks', () => {
+    const now = Date.now();
+    for (const kind of ANIMAL_KINDS) {
+      for (const hatched of [true, false]) {
+        const engine = createGrass(fakeCanvas(), {
+          still: true,
+          reducedMotion: true,
+          pointer: null,
+          wind: false,
+          animals: [
+            {
+              id: kind,
+              kind,
+              x: 200,
+              placedAt: now,
+              hatchedAt: hatched ? now - 1000 : now + 60_000,
+            },
+          ],
+        });
+        expect(engine.animalAt(200, 170)).toBe(kind);
+        expect(engine.animalAt(200, 140)).toBe(kind);
+        expect(engine.animalAt(200, 100)).toBeNull();
+        expect(engine.animalAt(240, 170)).toBeNull();
+        expect(engine.pickupAnimalAt(200, 140)).toBe(kind);
+        engine.destroy();
+      }
+    }
+  });
+
+  it('prefers a directly clicked animal over a neighboring animal padding', () => {
+    const now = Date.now();
+    const engine = createGrass(fakeCanvas(), {
+      still: true,
+      reducedMotion: true,
+      pointer: null,
+      wind: false,
+      animals: [
+        { id: 'turtle', kind: 'turtle', x: 200, placedAt: now - 2000, hatchedAt: now - 1000 },
+        { id: 'frog', kind: 'frog', x: 250, placedAt: now - 2000, hatchedAt: now - 1000 },
+      ],
+    });
+    expect(engine.animalAt(222, 170)).toBe('turtle');
+    expect(engine.animalAt(232, 170)).toBe('frog');
     engine.destroy();
   });
 });

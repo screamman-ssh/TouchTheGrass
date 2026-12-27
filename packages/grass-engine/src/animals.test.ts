@@ -1,6 +1,7 @@
 import { ANIMAL_KINDS, EGG_HATCH_MS, type MeadowAnimal } from '@ttg/core';
 import { describe, expect, it } from 'vitest';
 import { actorFrame, stepActor, syncActors } from './animals';
+import { ANIMAL_SPRITES } from './animal-sprites';
 
 const T0 = 1_700_000_000_000;
 
@@ -39,8 +40,8 @@ describe('meadow animal actors', () => {
     for (let t = 0; t < 400; t++) {
       for (const a of actors) {
         stepActor(a, 80, T0 + t * 33, false, () => ((t * 37) % 100) / 100);
-        expect(a.x).toBeGreaterThanOrEqual(10);
-        expect(a.x).toBeLessThanOrEqual(70);
+        expect(a.x).toBeGreaterThanOrEqual(5);
+        expect(a.x).toBeLessThanOrEqual(75);
       }
     }
   });
@@ -58,5 +59,42 @@ describe('meadow animal actors', () => {
     expect(a.x).toBe(x0);
     expect(a.phase).toBe('idle');
     expect(a.hopY).toBe(0);
+  });
+  it('keeps every sprite frame inside the viewport at both edges', () => {
+    const list: MeadowAnimal[] = ANIMAL_KINDS.flatMap((kind) =>
+      [0, 400].map((x) => ({
+        id: kind + '-' + x,
+        kind,
+        x,
+        placedAt: T0 - 10_000,
+        hatchedAt: T0 - 5_000,
+      })),
+    );
+    const actors = syncActors([], list, 80, T0);
+    for (const a of actors) {
+      for (const [frame, grid] of Object.entries(ANIMAL_SPRITES[a.kind])) {
+        const w = Math.max(...grid.map((row) => row.length));
+        for (const wobble of frame === 'egg' ? [-1, 0, 1] : [0]) {
+          const left = Math.round(a.x) + wobble - (w >> 1);
+          expect(left).toBeGreaterThanOrEqual(0);
+          expect(left + w).toBeLessThanOrEqual(80);
+        }
+      }
+    }
+  });
+
+  it('limits hopping to two art pixels', () => {
+    const [a] = syncActors(
+      [],
+      [{ id: 'frog', kind: 'frog', x: 200, placedAt: T0 - 10_000, hatchedAt: T0 - 5_000 }],
+      80,
+      T0,
+    );
+    let highest = 0;
+    for (let t = 0; t < 300; t++) {
+      stepActor(a, 80, T0 + t * 33, false, () => 0.5);
+      highest = Math.max(highest, a.hopY);
+    }
+    expect(highest).toBe(2);
   });
 });
