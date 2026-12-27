@@ -303,3 +303,147 @@ describe('animal depth among long grass', () => {
     s.engine.destroy();
   });
 });
+
+describe('fixed-timestep loop and rAF safety', () => {
+  installDomStubs();
+
+  function withManualRaf() {
+    const g = globalThis as typeof globalThis & {
+      requestAnimationFrame: typeof requestAnimationFrame;
+      cancelAnimationFrame: typeof cancelAnimationFrame;
+    };
+    const origRaf = g.requestAnimationFrame;
+    const origCancel = g.cancelAnimationFrame;
+    let nextId = 1;
+    const pending = new Map<number, FrameRequestCallback>();
+    g.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+      const id = nextId++;
+      pending.set(id, cb);
+      return id;
+    }) as typeof requestAnimationFrame;
+    g.cancelAnimationFrame = ((id: number) => {
+      pending.delete(id);
+    }) as typeof cancelAnimationFrame;
+    return {
+      pending,
+      flush(ts: number) {
+        const cbs = Array.from(pending.values());
+        pending.clear();
+        for (const cb of cbs) cb(ts);
+      },
+      restore() {
+        g.requestAnimationFrame = origRaf;
+        g.cancelAnimationFrame = origCancel;
+      },
+    };
+  }
+
+  it('never leaks duplicate rAF loops when animals peck, nibble, or hatch', () => {
+    const raf = withManualRaf();
+    try {
+      const now = Date.now();
+      const animals: MeadowAnimal[] = [
+        { id: 'chick-1', kind: 'chicken', x: 100, placedAt: now - 10_000, hatchedAt: now - 5000 },
+        { id: 'duck-1', kind: 'duckling', x: 180, placedAt: now - 10_000, hatchedAt: now - 5000 },
+        { id: 'rabbit-1', kind: 'rabbit', x: 260, placedAt: now - 10_000, hatchedAt: now - 5000 },
+        { id: 'turtle-1', kind: 'turtle', x: 340, placedAt: now - 10_000, hatchedAt: now - 5000 },
+        { id: 'egg-1', kind: 'frog', x: 420, placedAt: now, hatchedAt: now + 10 },
+      ];
+      const engine = createGrass(fakeCanvas(), {
+        coverage: 0.9,
+        still: false,
+        pointer: null,
+        wind: true,
+        animals,
+      });
+      let maxPending = raf.pending.size;
+      let ts = 1000;
+      for (let i = 0; i < 600; i++) {
+        ts += 1000 / 60;
+        raf.flush(ts);
+        if (raf.pending.size > maxPending) maxPending = raf.pending.size;
+      }
+      expect(maxPending).toBe(1);
+      expect(raf.pending.size).toBe(1);
+      engine.destroy();
+      expect(raf.pending.size).toBe(0);
+    } finally {
+      raf.restore();
+    }
+  });
+
+  it('caps draw rate at 120Hz and clamps large tab-return gaps', () => {
+    const raf = withManualRaf();
+    try {
+      let draws = 0;
+      const canvas = fakeCanvas();
+      const origGetCtx = canvas.getContext;
+      canvas.getContext = (() => {
+        const ctx = (origGetCtx as unknown as () => Record<string, unknown>)();
+        return {
+          ...ctx,
+          putImageData: () => {
+            draws++;
+          },
+        };
+      }) as unknown as HTMLCanvasElement['getContext'];
+
+      const engine = createGrass(canvas, {
+        coverage: 0.8,
+        still: false,
+        pointer: null,
+        wind: true,
+      });
+      engine.setPointer(100, 100);
+      draws = 0;
+
+      // 120Hz for 1 simulated second (120 frames at 8.333ms) should draw at most ~60 times.
+      let ts = performance.now();
+      raf.flush(ts);
+      for (let i = 0; i < 120; i++) {
+        ts += 1000 / 120;
+        raf.flush(ts);
+      }
+      expect(draws).toBeGreaterThanOrEqual(55);
+      expect(draws).toBeLessThanOrEqual(62);
+
+      // A huge 10-second gap (returning to a hidden tab) clamps cleanly to a single frame draw.
+      draws = 0;
+      ts += 10_000;
+      raf.flush(ts);
+      expect(draws).toBe(1);
+
+      engine.destroy();
+    } finally {
+      raf.restore();
+    }
+  });
+
+  it('ignores cloned identical ecology snapshots without redrawing', () => {
+    let draws = 0;
+    const canvas = fakeCanvas();
+    const origGetCtx = canvas.getContext;
+    canvas.getContext = (() => {
+      const ctx = (origGetCtx as unknown as () => Record<string, unknown>)();
+      return {
+        ...ctx,
+        putImageData: () => {
+          draws++;
+        },
+      };
+    }) as unknown as HTMLCanvasElement['getContext'];
+
+    const eco = initialEcology(11, 1000);
+    const engine = createGrass(canvas, {
+      coverage: 0.7,
+      ecology: eco,
+      still: true,
+      pointer: null,
+      wind: false,
+    });
+    draws = 0;
+    engine.setEcology(JSON.parse(JSON.stringify(eco)));
+    expect(draws).toBe(0);
+    engine.destroy();
+  });
+});

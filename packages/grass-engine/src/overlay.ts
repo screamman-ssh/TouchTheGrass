@@ -117,6 +117,28 @@ function eggHTML(kind: AnimalKind, scale = 6) {
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+function sameAnimals(a: TtgState['meadow']['animals'], b: TtgState['meadow']['animals']): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].id !== b[i].id ||
+      a[i].kind !== b[i].kind ||
+      a[i].x !== b[i].x ||
+      a[i].hatchedAt !== b[i].hatchedAt
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameEggs(a: TtgState['meadow']['eggs'], b: TtgState['meadow']['eggs']): boolean {
+  if (a === b) return true;
+  for (const k of ANIMAL_KINDS) if ((a[k] ?? 0) !== (b[k] ?? 0)) return false;
+  return true;
+}
+
 function modeOf(s: TtgState): EngineMode {
   if (s.meta.tool !== 'off') return s.meta.tool;
   if (s.meta.egg && (s.meadow.eggs[s.meta.egg] ?? 0) > 0 && s.meadow.animals.length < MAX_ANIMALS) {
@@ -490,7 +512,7 @@ ${extra}
     renderHud();
     renderNudge();
     paintOdo();
-    applyDock();
+    if (!boxDragging && !fallRaf) applyDock();
   }
 
   // ---- tool gestures ----
@@ -879,21 +901,40 @@ ${extra}
     },
     update(next) {
       const prev = state;
-      // Keep un-acked local cuts (engine min-merges) and optimistic plants so a
-      // stale storage echo cannot hide work already shown on this tab.
       engine.setColumns(next.grassState.columns);
       if (next.grassState.ecology !== prev.grassState.ecology) engine.setEcology(next.grassState.ecology);
       state = {
         ...next,
         grassState: { ...next.grassState, columns: engine.getColumns() },
       };
-      t = translator(state.settings.locale);
+      if (next.settings.locale !== prev.settings.locale) t = translator(state.settings.locale);
       if (!next.meta.reminderDue) reminderHidden = false;
       else if (!prev.meta.reminderDue) reminderHidden = false;
-      engine.setWind(next.settings.wind);
-      engine.setAnimals(state.meadow.animals);
-      renderAll(prev.settings.toolSize);
-      if (!boxDragging && !fallRaf) applyDock();
+      if (next.settings.wind !== prev.settings.wind) engine.setWind(next.settings.wind);
+      const animalsChanged = !sameAnimals(next.meadow.animals, prev.meadow.animals);
+      if (animalsChanged) engine.setAnimals(state.meadow.animals);
+      const uiChanged =
+        animalsChanged ||
+        !sameEggs(next.meadow.eggs, prev.meadow.eggs) ||
+        next.settings.locale !== prev.settings.locale ||
+        next.settings.overlayEnabled !== prev.settings.overlayEnabled ||
+        next.settings.extensionEnabled !== prev.settings.extensionEnabled ||
+        next.settings.showScrollDistance !== prev.settings.showScrollDistance ||
+        next.settings.toolSize !== prev.settings.toolSize ||
+        next.settings.toolboxX !== prev.settings.toolboxX ||
+        next.settings.reminderMinutes !== prev.settings.reminderMinutes ||
+        next.meta.tool !== prev.meta.tool ||
+        next.meta.egg !== prev.meta.egg ||
+        next.meta.reminderDue !== prev.meta.reminderDue ||
+        next.meta.pendingRewards !== prev.meta.pendingRewards ||
+        next.meta.lastClaimedKind !== prev.meta.lastClaimedKind ||
+        next.meta.lastClaimedAt !== prev.meta.lastClaimedAt;
+      if (uiChanged) {
+        renderAll(prev.settings.toolSize);
+      } else {
+        paintOdo();
+        if (mode !== 'browse') renderHud();
+      }
     },
     openToolbox() {
       setPop(true);
