@@ -7,16 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Added
 
+- **Natural meadow patches.** Grass grows in denser tufts, lighter areas and small clearings, and wildflowers grow in loose clusters.
+- **More plant species.** The meadow now includes fescue, foxtail, wild oats, sedge, reeds, ferns and moss. Seven new wildflowers (tulip, bluebell, dandelion, buttercup, violet, sunflower and wild lily) join the seven existing ones, each with its own pixel shape.
+- **Natural spreading and regrowth.** Wild plants gradually spread to nearby patches, and mowed or pulled grass regrows with a new local mix of plants.
+- **Animal eggs.** Taking a break rewards an egg that you can choose or let the extension pick. Place it in the meadow to hatch one of seven tiny pixel animals: frog, chicken, duckling, rabbit, turtle, snail or hedgehog. Up to 24 animals can live in the meadow, some behind the long grass and some in front of it.
 - **Animal and grass interactions.** Animals part the grass as they pass and occasionally nibble grass tips, peck at the ground, or visit flowers. Nearby animals move away or hide briefly when grass is cut or pulled.
+- **Animal removal.** Use **Remove** under **In meadow** in the Toolbox and confirm to permanently remove an animal or a placed egg. The hand still turns an animal back into an egg of the same species.
 
 ### Changed
 
+- **Existing seeds and planted flowers** automatically convert one-to-one into unplaced animal eggs.
 - **Popup tools.** Removed the Tool selection section from the toolbar popup. Tools are selected in the on-page Toolbox; Tool size remains in the popup.
+
+### Removed
+
+- Seeded flowers and the watering can. Natural grass, wildflowers, bees, scissors, hand and break reminders remain.
 
 ### Fixed
 
+- **Meadow performance and animation speed.** Fixed duplicate animation loops that caused lag. Animals and grass now animate at a consistent speed across screen refresh rates, and scrolling no longer rebuilds the meadow unnecessarily.
 - **Close icons.** The Toolbox, notification cards, and excluded-site list now use the same pixel cross, which does not depend on installed fonts.
 
 ## [0.3.0] - 2026-12-26
@@ -86,7 +99,8 @@ First public release of TouchTheGrass: a Manifest V3 extension (Chrome, Edge, Fi
 - Removed the Free / Open source / No account badges from the landing hero.
 - Hid the Garden / Stats / Settings header nav on the landing page (those links stay on the app pages).
 
-[Unreleased]: https://github.com/screamman-ssh/TouchTheGrass/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/screamman-ssh/TouchTheGrass/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/screamman-ssh/TouchTheGrass/releases/tag/v0.4.0
 [0.3.0]: https://github.com/screamman-ssh/TouchTheGrass/releases/tag/v0.3.0
 [0.2.0]: https://github.com/screamman-ssh/TouchTheGrass/releases/tag/v0.2.0
 [0.1.0]: https://github.com/screamman-ssh/TouchTheGrass/releases/tag/v0.1.0
