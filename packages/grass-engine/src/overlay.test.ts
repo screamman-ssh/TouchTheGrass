@@ -349,3 +349,73 @@ describe('animal egg picker and placement', () => {
     expect(actions.some((a) => a.type === 'pickupAnimal')).toBe(false);
   });
 });
+
+describe('permanent individual animal removal in toolbox', () => {
+  it('lists animals and unhatched eggs, requires two-step confirmation, and removes without affecting grass', () => {
+    const now = Date.now();
+    const s = stateWith('off');
+    s.grassState.columns = s.grassState.columns.map(() => 0.85);
+    s.meadow.animals = [
+      { id: 'frog-1', kind: 'frog', x: 120, placedAt: now - 10_000, hatchedAt: now - 5_000 },
+      { id: 'duck-egg', kind: 'duckling', x: 200, placedAt: now, hatchedAt: now + 60_000 },
+    ];
+    const actions: Action[] = [];
+    const ov = mountOverlay({
+      css: '',
+      state: s,
+      reducedMotion: true,
+      openShadow: true,
+      onAction: (a) => actions.push(a),
+    });
+    mounted.push(ov);
+    ov.openToolbox();
+    const pop = ov.root.querySelector('.toolbox-pop') as HTMLElement;
+
+    const rows = pop.querySelectorAll('.tp-animal');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('Frog');
+    expect(rows[1].textContent).toContain('Duckling (egg)');
+
+    // First click opens inline confirmation without removing yet.
+    (pop.querySelector('[data-remove="frog-1"]') as HTMLButtonElement).click();
+    expect(actions).toHaveLength(0);
+    expect(pop.querySelector('[data-remove-confirm="frog-1"]')).not.toBeNull();
+
+    // Cancel aborts removal.
+    (pop.querySelector('[data-remove-cancel="1"]') as HTMLButtonElement).click();
+    expect(actions).toHaveLength(0);
+    expect(pop.querySelector('[data-remove-confirm="frog-1"]')).toBeNull();
+
+    // Two-step confirm permanently removes only the chosen animal and keeps grass untouched.
+    (pop.querySelector('[data-remove="duck-egg"]') as HTMLButtonElement).click();
+    (pop.querySelector('[data-remove-confirm="duck-egg"]') as HTMLButtonElement).click();
+    expect(actions).toEqual([{ type: 'removeAnimal', id: 'duck-egg' }]);
+    expect(pop.querySelectorAll('.tp-animal').length).toBe(1);
+    expect(ov.engine.getColumns().every((c) => c === 0.85)).toBe(true);
+  });
+
+  it('renders Thai removal labels when locale is th', () => {
+    const now = Date.now();
+    const s = stateWith('off');
+    s.settings.locale = 'th';
+    s.meadow.animals = [
+      { id: 'rabbit-1', kind: 'rabbit', x: 140, placedAt: now - 10_000, hatchedAt: now - 5_000 },
+    ];
+    const ov = mountOverlay({
+      css: '',
+      state: s,
+      reducedMotion: true,
+      openShadow: true,
+      onAction: () => {},
+    });
+    mounted.push(ov);
+    ov.openToolbox();
+    const pop = ov.root.querySelector('.toolbox-pop') as HTMLElement;
+    expect(pop.textContent).toContain('ในทุ่งหญ้า');
+    const rmBtn = pop.querySelector('[data-remove="rabbit-1"]') as HTMLButtonElement;
+    expect(rmBtn.textContent).toBe('ลบ');
+    rmBtn.click();
+    expect(pop.querySelector('[data-remove-confirm="rabbit-1"]')?.textContent).toBe('ลบไหม?');
+    expect(pop.querySelector('[data-remove-cancel="1"]')?.textContent).toBe('ยกเลิก');
+  });
+});

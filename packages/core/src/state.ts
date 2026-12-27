@@ -20,6 +20,7 @@ import {
   pickAnimalKind,
   pickupAnimal,
   placeEgg,
+  removeAnimal,
   totalEggs,
   type LegacyGarden,
 } from './meadow';
@@ -248,6 +249,7 @@ export type Action =
   | { type: 'setEgg'; egg: AnimalKind | null }
   | { type: 'placeEgg'; kind: AnimalKind; x: number }
   | { type: 'pickupAnimal'; id: string }
+  | { type: 'removeAnimal'; id: string }
   | { type: 'mow'; from: number; to: number; height?: number }
   | { type: 'mowBatch'; cuts: { from: number; to: number; height?: number }[] }
   | { type: 'pull'; center: number; radius: number }
@@ -269,6 +271,7 @@ const DISABLED_BLOCKED = new Set<Action['type']>([
   'scroll',
   'placeEgg',
   'pickupAnimal',
+  'removeAnimal',
   'careTime',
   'break',
   'claimReward',
@@ -290,6 +293,8 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
     }
     case 'pickupAnimal':
       return { ...s, meadow: pickupAnimal(s.meadow, a.id) };
+    case 'removeAnimal':
+      return { ...s, meadow: removeAnimal(s.meadow, a.id) };
     case 'mow': {
       const columns = mowRangeCss(s.grassState.columns, a.from, a.to, a.height);
       const base = s.grassState.ecology ?? initialEcology(s.grassState.seed, now);

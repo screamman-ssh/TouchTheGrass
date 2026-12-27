@@ -20,6 +20,7 @@ import {
   pickAnimalKind,
   pickupAnimal,
   placeEgg,
+  removeAnimal,
   totalEggs,
   translator,
   MINUTE,
@@ -113,6 +114,17 @@ function eggSpr(kind: AnimalKind, scale = 6) {
 function eggHTML(kind: AnimalKind, scale = 6) {
   const s = eggSpr(kind, scale);
   return `<img class="spr" alt="" draggable="false" src="${s.src}" width="${s.w}" height="${s.h}" style="image-rendering:pixelated">`;
+}
+function animalIconHTML(kind: AnimalKind, hatched: boolean) {
+  if (!hatched) return eggHTML(kind, 4);
+  const key = `animal:${kind}:idle:3`;
+  let hit = urlCache.get(key);
+  if (!hit) {
+    const cv = animalSprite(kind, 'idle', { scale: 3 });
+    hit = { src: spriteDataURL(cv), w: cv.width, h: cv.height };
+    urlCache.set(key, hit);
+  }
+  return `<img class="spr" alt="" draggable="false" src="${hit.src}" width="${hit.w}" height="${hit.h}" style="image-rendering:pixelated">`;
 }
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -228,6 +240,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   reducedMq?.addEventListener?.('change', onReduced);
 
   let popOpen = false;
+  let confirmRemoveId: string | null = null;
   let mode: EngineMode = modeOf(state);
   let rewardHiddenAt = -1;
   let reminderHidden = false;
@@ -306,10 +319,29 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
       const disabled = !n || meadowFull;
       return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${disabled ? 'disabled' : ''} aria-pressed="${on}" data-egg="${k}">${eggHTML(k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
     }).join('');
+    if (confirmRemoveId && !state.meadow.animals.some((a) => a.id === confirmRemoveId)) {
+      confirmRemoveId = null;
+    }
+    const now = Date.now();
+    const animalsSec = state.meadow.animals.length
+      ? `<div class="tp-sec"><div class="tp-label">${esc(t('box.inMeadow'))} · <b>${state.meadow.animals.length}/${MAX_ANIMALS}</b></div><div class="tp-animals">${state.meadow.animals
+          .map((a) => {
+            const hatched = a.hatchedAt <= now;
+            const baseName = t(kindKey(a.kind));
+            const label = hatched ? baseName : `${baseName} (${t('box.eggTag')})`;
+            const controls =
+              confirmRemoveId === a.id
+                ? `<span class="tp-confirm"><button type="button" class="tp-rm-yes" data-remove-confirm="${esc(a.id)}">${esc(t('box.removeConfirm'))}</button><button type="button" class="tp-rm-no" data-remove-cancel="1">${esc(t('box.cancel'))}</button></span>`
+                : `<button type="button" class="tp-rm" data-remove="${esc(a.id)}" aria-label="${esc(t('box.removeAria', { name: label }))}">${esc(t('box.remove'))}</button>`;
+            return `<div class="tp-animal"><span class="tp-animal-art">${animalIconHTML(a.kind, hatched)}</span><span class="tp-animal-name">${esc(label)}</span>${controls}</div>`;
+          })
+          .join('')}</div></div>`
+      : '';
     const hint = meadowFull ? t('box.meadowFull') : t('box.hint');
     pop.innerHTML = `<div class="tp-head"><span>${sprHTML('toolbox', 2, 3)}</span><b class="display" style="font-size:20px">${esc(t('box.title'))}</b><button type="button" class="icon-btn tp-x" aria-label="${esc(t('box.close'))}">✕</button></div>
 <div class="tp-sec"><div class="tp-label">${esc(t('box.tools'))}</div><div class="tp-tools">${tiles}</div></div>
 <div class="tp-sec"><div class="tp-label">${esc(t('box.eggs'))} · <b>${totalEggs(state.meadow)}</b> ${esc(t('box.toPlace'))}</div><div class="tp-seeds">${eggs}</div></div>
+${animalsSec}
 <p class="tp-hint">${esc(hint)}</p>`;
   }
   function renderHud() {
@@ -766,6 +798,7 @@ ${extra}
   // ---- UI events ----
   function setPop(open: boolean) {
     popOpen = open;
+    if (!open) confirmRemoveId = null;
     renderBox();
     renderPop();
     if (open)
@@ -805,6 +838,26 @@ ${extra}
       opts.onAction({ type: 'setEgg', egg });
       renderAll();
       setPop(false);
+      return;
+    }
+    const removeId = el.dataset.remove;
+    if (removeId) {
+      confirmRemoveId = removeId;
+      renderPop();
+      return;
+    }
+    if (el.dataset.removeCancel) {
+      confirmRemoveId = null;
+      renderPop();
+      return;
+    }
+    const confirmId = el.dataset.removeConfirm;
+    if (confirmId) {
+      confirmRemoveId = null;
+      state = { ...state, meadow: removeAnimal(state.meadow, confirmId) };
+      engine.setAnimals(state.meadow.animals);
+      renderPop();
+      opts.onAction({ type: 'removeAnimal', id: confirmId });
     }
   });
   nudge.addEventListener('click', (e) => {
