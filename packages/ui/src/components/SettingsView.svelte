@@ -3,7 +3,7 @@
     GROWTH_MODES,
     normalizeHost,
     REMINDER_INTERVALS,
-    SEED_PICKS,
+    EGG_PICKS,
     TOOL_SIZES,
     WIND_SPEEDS,
     type Action,
@@ -270,21 +270,21 @@
     </section>
 
     <section class="card pxb">
-      <h2><Spr name="seed" ui scale={2} />{t('set.seedPick')}</h2>
+      <h2><Spr animal="frog" frame="egg" scale={4} />{t('set.eggPick')}</h2>
       <div class="setrow">
-        <div class="seg" role="group" aria-label={t('set.seedPick')}>
-          {#each SEED_PICKS as pick}
+        <div class="seg" role="group" aria-label={t('set.eggPick')}>
+          {#each EGG_PICKS as pick}
             <button
               type="button"
-              class:on={s.seedPick === pick}
-              aria-pressed={s.seedPick === pick}
-              onclick={() => set({ seedPick: pick })}
-              >{t(pick === 'random' ? 'set.seedPickRandom' : 'set.seedPickChoose')}</button
+              class:on={s.eggPick === pick}
+              aria-pressed={s.eggPick === pick}
+              onclick={() => set({ eggPick: pick })}
+              >{t(pick === 'random' ? 'set.eggPickRandom' : 'set.eggPickChoose')}</button
             >
           {/each}
         </div>
       </div>
-      <p class="hint">{t('set.seedPickHint')}</p>
+      <p class="hint">{t('set.eggPickHint')}</p>
     </section>
   </div>
 

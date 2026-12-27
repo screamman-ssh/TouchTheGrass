@@ -2,7 +2,7 @@ export * from './constants';
 export * from './types';
 export * from './dates';
 export * from './growth';
-export * from './garden';
+export * from './meadow';
 export * from './stats';
 export * from './state';
 export * from './messages';

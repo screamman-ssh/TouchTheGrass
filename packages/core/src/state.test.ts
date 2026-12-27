@@ -57,7 +57,7 @@ describe('breaks and stats', () => {
         date: '2026-11-26',
         browserMinutes: 5,
         breaks: 1,
-        seedsEarned: 0,
+        eggsEarned: 0,
         mowSeconds: 0,
         pullCount: 0,
         scrollPx: 0,
@@ -66,7 +66,7 @@ describe('breaks and stats', () => {
         date: '2026-11-27',
         browserMinutes: 5,
         breaks: 2,
-        seedsEarned: 0,
+        eggsEarned: 0,
         mowSeconds: 0,
         pullCount: 0,
         scrollPx: 0,
@@ -129,7 +129,6 @@ describe('extensionEnabled', () => {
     s = tick(s, tOn);
     expect(s.grassState.columns).toEqual(cols);
     expect(s.statsDaily[dayKey(T0)]!.browserMinutes).toBeCloseTo(mins);
-    // Re-enable through the same tick-then-reduce path the background uses.
     s = reduce(tick(s, tOn), { type: 'updateSettings', patch: { extensionEnabled: true } }, tOn);
     expect(s.settings.extensionEnabled).toBe(true);
     expect(s.meta.lastTickAt).toBe(tOn);
@@ -138,39 +137,14 @@ describe('extensionEnabled', () => {
     expect(coverage(s.grassState.columns)).toBeGreaterThan(coverage(cols));
   });
 
-  it('does not advance flowers during a disabled away gap', () => {
+  it('blocks care actions and egg rewards while disabled', () => {
     let s = defaultState(T0);
-    s = {
-      ...s,
-      garden: {
-        ...s.garden,
-        seeds: { ...s.garden.seeds, poppy: 1 },
-      },
-    };
-    s = reduce(s, { type: 'plant', plotId: 0, kind: 'poppy' }, T0);
-    expect(s.garden.plots[0]!.stage).toBe('seed');
-    expect(s.garden.plots[0]!.awayMs).toBe(0);
-    const tOff = T0;
-    s = reduce(tick(s, tOff), { type: 'updateSettings', patch: { extensionEnabled: false } }, tOff);
-    s = tick(s, tOff + 16 * HOUR, true);
-    expect(s.garden.plots[0]!.stage).toBe('seed');
-    expect(s.garden.plots[0]!.awayMs).toBe(0);
-    const tOn = tOff + 16 * HOUR;
-    s = reduce(tick(s, tOn), { type: 'updateSettings', patch: { extensionEnabled: true } }, tOn);
-    expect(s.settings.extensionEnabled).toBe(true);
-    expect(s.meta.lastTickAt).toBe(tOn);
-    expect(s.garden.plots[0]!.stage).toBe('seed');
-    expect(s.garden.plots[0]!.awayMs).toBe(0);
-  });
-
-  it('blocks care actions and seed rewards while disabled', () => {
-    let s = defaultState(T0);
-    s = reduce(s, { type: 'updateSettings', patch: { seedPick: 'choose' } }, T0);
+    s = reduce(s, { type: 'updateSettings', patch: { eggPick: 'choose' } }, T0);
     s = reduce(s, { type: 'break' }, T0);
     expect(s.meta.pendingRewards).toBe(1);
     s = reduce(s, { type: 'updateSettings', patch: { extensionEnabled: false } }, T0);
     expect(reduce(s, { type: 'break' }, T0).meta.pendingRewards).toBe(1);
-    expect(reduce(s, { type: 'claimReward', kind: 'poppy' }, T0).garden.seeds.poppy).toBe(0);
+    expect(reduce(s, { type: 'claimReward', kind: 'frog' }, T0).meadow.eggs.frog).toBe(0);
     expect(reduce(s, { type: 'mow', from: 0, to: 1, height: 0 }, T0).grassState.columns).toEqual(
       s.grassState.columns,
     );
@@ -262,15 +236,15 @@ describe('growth modes', () => {
   });
 });
 
-describe('random seed pick', () => {
-  it('awards a kind immediately on a break when seedPick is random (the default)', () => {
+describe('animal egg rewards and placement', () => {
+  it('awards an egg immediately on a break when eggPick is random (the default)', () => {
     let s = defaultState(T0);
-    expect(s.settings.seedPick).toBe('random');
+    expect(s.settings.eggPick).toBe('random');
     s = reduce(s, { type: 'break', roll: 0.15 }, T0);
     expect(s.meta.pendingRewards).toBe(0);
     expect(s.meta.lastClaimedKind).toBeTruthy();
-    expect(s.garden.seeds[s.meta.lastClaimedKind!]).toBe(1);
-    expect(s.statsDaily[dayKey(T0)].seedsEarned).toBe(1);
+    expect(s.meadow.eggs[s.meta.lastClaimedKind!]).toBe(1);
+    expect(s.statsDaily[dayKey(T0)].eggsEarned).toBe(1);
     expect(s.statsDaily[dayKey(T0)].breaks).toBe(1);
   });
 
@@ -278,25 +252,37 @@ describe('random seed pick', () => {
     const a = reduce(defaultState(T0), { type: 'break', roll: 0.8 }, T0);
     const b = reduce(defaultState(T0), { type: 'break', roll: 0.8 }, T0);
     expect(a.meta.lastClaimedKind).toBe(b.meta.lastClaimedKind);
-    let s = reduce(defaultState(T0), { type: 'updateSettings', patch: { seedPick: 'choose' } }, T0);
+    let s = reduce(defaultState(T0), { type: 'updateSettings', patch: { eggPick: 'choose' } }, T0);
     s = reduce(s, { type: 'break' }, T0);
     expect(s.meta.pendingRewards).toBe(1);
     expect(s.meta.lastClaimedKind).toBeNull();
-    s = reduce(s, { type: 'claimReward', kind: 'cosmos' }, T0);
-    expect(s.garden.seeds.cosmos).toBe(1);
+    s = reduce(s, { type: 'claimReward', kind: 'rabbit' }, T0);
+    expect(s.meadow.eggs.rabbit).toBe(1);
     expect(s.meta.pendingRewards).toBe(0);
     expect(s.meta.lastClaimedKind).toBeNull();
     s = reduce(s, { type: 'dismissReward' }, T0);
     expect(s.meta.lastClaimedKind).toBeNull();
   });
 
-  it('a celebrate claim (choose-mode timeout / pick-for-me) sets lastClaimedKind for the confirmation card', () => {
-    let s = reduce(defaultState(T0), { type: 'updateSettings', patch: { seedPick: 'choose' } }, T0);
+  it('places an egg and keeps animals safe from scissors and hand', () => {
+    let s = reduce(defaultState(T0), { type: 'updateSettings', patch: { eggPick: 'choose' } }, T0);
     s = reduce(s, { type: 'break' }, T0);
-    s = reduce(s, { type: 'claimReward', kind: 'daisy', celebrate: true }, T0);
-    expect(s.garden.seeds.daisy).toBe(1);
-    expect(s.meta.pendingRewards).toBe(0);
-    expect(s.meta.lastClaimedKind).toBe('daisy');
+    s = reduce(s, { type: 'claimReward', kind: 'hedgehog', celebrate: true }, T0);
+    expect(s.meta.lastClaimedKind).toBe('hedgehog');
+    s = reduce(s, { type: 'setEgg', egg: 'hedgehog' }, T0);
+    expect(s.meta.egg).toBe('hedgehog');
+    s = reduce(s, { type: 'placeEgg', kind: 'hedgehog', x: 180 }, T0);
+    expect(s.meadow.eggs.hedgehog).toBe(0);
+    expect(s.meta.egg).toBeNull();
+    expect(s.meadow.animals).toHaveLength(1);
+    // Mowing or pulling grass does not remove animals, while pickupAnimal returns the animal to an egg.
+    s = reduce(s, { type: 'mow', from: 0, to: 500, height: 0 }, T0);
+    s = reduce(s, { type: 'pull', center: 180, radius: 50 }, T0);
+    expect(s.meadow.animals).toHaveLength(1);
+    const id = s.meadow.animals[0].id;
+    s = reduce(s, { type: 'pickupAnimal', id }, T0);
+    expect(s.meadow.animals).toHaveLength(0);
+    expect(s.meadow.eggs.hedgehog).toBe(1);
   });
 
   it('defaults tool size to medium and clamps unknown values', () => {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     GROWTH_MODES,
-    MAX_SEEDS,
+    MAX_EGGS,
     MINUTE,
     REMINDER_INTERVALS,
     coverage,
@@ -11,7 +11,7 @@
     minutesToFullCover,
     todayScrollPx,
     TOOL_SIZES,
-    totalSeeds,
+    totalEggs,
     type Action,
     type GrowthMode,
     type Tool,
@@ -46,19 +46,18 @@
   const todayKey = $derived(dayKey(Date.now()));
   const scrollToday = $derived(todayScrollPx(state.statsDaily, todayKey));
   const scrollTotal = $derived(state.meta.scrollPxTotal ?? 0);
-  const seeds = $derived(totalSeeds(state.garden));
+  const eggs = $derived(totalEggs(state.meadow));
   const nextRem = $derived(
     Math.max(0, Math.ceil(state.settings.reminderMinutes - state.meta.reminderOpenMs / MINUTE)),
   );
   const tools: {
     id: Tool;
     spr: string;
-    key: 'tool.off' | 'tool.scissors' | 'tool.hand' | 'tool.canShort';
+    key: 'tool.off' | 'tool.scissors' | 'tool.hand';
   }[] = [
     { id: 'off', spr: 'arrow', key: 'tool.off' },
     { id: 'scissors', spr: 'scissors', key: 'tool.scissors' },
     { id: 'hand', spr: 'hand', key: 'tool.hand' },
-    { id: 'can', spr: 'can', key: 'tool.canShort' },
   ];
   const toolSizeKeys: Record<
     ToolSize,
@@ -143,6 +142,7 @@
         flowerEvery={14}
         bees={1}
         wind={state.settings.wind}
+        animals={state.meadow.animals}
       />
       <div class="big">{pct}%</div>
       <div class="lvl">{t(`cov.${coverageWord(cov)}`)}</div>
@@ -177,7 +177,7 @@
 
     <div class="summary xs">
       <span>{t('pop.today')} <b>{fmtMinutes(today)}</b></span>
-      <span>{t('pop.seeds')} <b>{seeds}</b> {t('pop.of', { n: MAX_SEEDS })}</span>
+      <span>{t('pop.eggs')} <b>{eggs}</b> {t('pop.of', { n: MAX_EGGS })}</span>
       <span>{t('pop.scrollToday')} <b>{formatScrollDistance(scrollToday, state.settings.locale)}</b></span>
       <span>{t('pop.scrollTotal')} <b>{formatScrollDistance(scrollTotal, state.settings.locale)}</b></span>
     </div>

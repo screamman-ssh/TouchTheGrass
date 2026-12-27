@@ -1,24 +1,27 @@
 <script lang="ts">
-  import { toolSprite, uiSprite, spriteDataURL } from '@ttg/grass-engine';
-  import type { FlowerKind } from '@ttg/core';
+  import { animalSprite, spriteDataURL, toolSprite, uiSprite, type AnimalFrame } from '@ttg/grass-engine';
+  import type { AnimalKind } from '@ttg/core';
 
   interface Props {
-    name: string;
-    frame?: number;
+    name?: string;
+    animal?: AnimalKind;
+    frame?: number | AnimalFrame;
     scale?: number;
     size?: number;
-    kind?: FlowerKind | null;
-    /** UI icon / plant set instead of the tool set. */
     ui?: boolean;
     label?: string;
     style?: string;
   }
-  let { name, frame = 0, scale = 3, size, kind = null, ui = false, label, style = '' }: Props = $props();
+  let { name = '', animal, frame = 0, scale = 3, size, ui = false, label, style = '' }: Props = $props();
 
   const img = $derived.by(() => {
     if (typeof document === 'undefined') return null;
     const sc = size ? 1 : scale;
-    const cv = ui ? uiSprite(name, { scale: sc, kind }) : toolSprite(name, frame, { scale: sc, kind });
+    const cv = animal
+      ? animalSprite(animal, (typeof frame === 'string' ? frame : 'egg') as AnimalFrame, { scale: sc })
+      : ui
+        ? uiSprite(name, { scale: sc })
+        : toolSprite(name, typeof frame === 'number' ? frame : 0, { scale: sc });
     return { src: spriteDataURL(cv), w: size ?? cv.width, h: size ?? cv.height };
   });
 </script>

@@ -5,7 +5,7 @@ const en = {
   'hero.h1a': 'Take a break.',
   'hero.h1b': 'Touch the grass.',
   'hero.lead':
-    'Grass that grows while you doomscroll, so you know when to go touch the real thing. Mow it, pull it, plant flowers.',
+    'Grass that grows while you doomscroll, so you know when to go touch the real thing. Mow it, pull it, hatch meadow animals.',
   'hero.chrome': 'Chrome &amp; Edge (.zip)',
   'hero.firefox': 'Firefox (.zip)',
   'hero.ver': 'Chrome Web Store for Chrome and Edge · Firefox zip from GitHub Releases · works offline',
@@ -46,17 +46,16 @@ const en = {
   'how.h': 'How it works',
   'how.1':
     '<b>The grass grows as you doomscroll</b> by default. Switch to screen time if you prefer it to grow while the browser is open, or pause it. A small readout on the toolbox shows how far you have scrolled today (it resets at midnight).',
-  'how.2':
-    '<b>Open the tiny toolbox</b> at the bottom-left: snip with the scissors, yank with the hand, water with the can.',
+  'how.2': '<b>Open the tiny toolbox</b> at the bottom-left: snip with the scissors or yank patches by hand.',
   'how.3':
-    '<b>Real breaks earn seeds.</b> Pick a flower, plant it on the dirt line, and water it once a day.',
+    '<b>Real breaks earn eggs.</b> Place an egg in the meadow and watch it hatch into a wandering pixel animal.',
   'foot.priv': 'Privacy: everything stays in your browser',
 };
 type Key = keyof typeof en;
 const th: Record<Key, string> = {
   'hero.h1a': 'พักสักหน่อย',
   'hero.h1b': 'ไปสัมผัสหญ้ากัน',
-  'hero.lead': 'หญ้าที่งอกตอนคุณเลื่อนเพจไม่หยุด ให้รู้ว่าถึงเวลาออกไปสัมผัสหญ้าจริงแล้ว ตัด ถอน ปลูกดอกได้',
+  'hero.lead': 'หญ้าที่งอกตอนคุณเลื่อนเพจไม่หยุด ให้รู้ว่าถึงเวลาออกไปสัมผัสหญ้าจริงแล้ว ตัด ถอน ฟักไข่สัตว์ตัวจิ๋วได้',
   'hero.chrome': 'Chrome และ Edge (.zip)',
   'hero.firefox': 'Firefox (.zip)',
   'hero.ver':
@@ -97,8 +96,8 @@ const th: Record<Key, string> = {
   'how.h': 'ใช้งานอย่างไร',
   'how.1':
     '<b>หญ้างอกตามการเลื่อนเพจ</b>เป็นค่าเริ่มต้น สลับเป็นเวลาหน้าจอถ้าอยากให้โตตอนเปิดเบราว์เซอร์ หรือหยุดการเติบโตได้ กล่องเครื่องมือมีตัวนับระยะที่เลื่อนวันนี้ (รีเซ็ตตอนเที่ยงคืน)',
-  'how.2': '<b>เปิดกล่องเครื่องมือเล็ก ๆ</b> ที่มุมล่างซ้าย: ตัดด้วยกรรไกร ถอนด้วยมือ รดน้ำด้วยบัวรดน้ำ',
-  'how.3': '<b>พักจริงได้เมล็ด</b> เลือกดอกไม้ ปลูกบนแนวดิน แล้วรดน้ำวันละครั้ง',
+  'how.2': '<b>เปิดกล่องเครื่องมือเล็ก ๆ</b> ที่มุมล่างซ้าย: ตัดด้วยกรรไกร หรือถอนเป็นหย่อมด้วยมือ',
+  'how.3': '<b>พักจริงได้ไข่สัตว์</b> วางไข่ลงในทุ่งหญ้า แล้วดูมันฟักเป็นสัตว์พิกเซลเดินเล่น',
   'foot.priv': 'ความเป็นส่วนตัว: ทุกอย่างอยู่ในเบราว์เซอร์ของคุณ',
 };
 export const SITE: Record<Locale, Record<string, string>> = {

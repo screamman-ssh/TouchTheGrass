@@ -17,11 +17,11 @@
     Object.values(state.statsDaily).reduce(
       (a, d) => ({
         breaks: a.breaks + d.breaks,
-        seeds: a.seeds + d.seedsEarned,
+        eggs: a.eggs + d.eggsEarned,
         mow: a.mow + d.mowSeconds,
         pulls: a.pulls + d.pullCount,
       }),
-      { breaks: 0, seeds: 0, mow: 0, pulls: 0 },
+      { breaks: 0, eggs: 0, mow: 0, pulls: 0 },
     ),
   );
   const run = $derived(streak(state.statsDaily, todayKey));
@@ -124,9 +124,9 @@
     <span class="d">&nbsp;</span>
   </div>
   <div class="m pxb">
-    <span class="k"><Spr name="seed" ui scale={2} />{t('stats.seeds')}</span>
-    <span class="v">{totals.seeds}</span>
-    <span class="d">{t('stats.week')}: {week.reduce((s, d) => s + d.seedsEarned, 0)}</span>
+    <span class="k"><Spr animal="frog" frame="egg" scale={4} />{t('stats.eggs')}</span>
+    <span class="v">{totals.eggs}</span>
+    <span class="d">{t('stats.week')}: {week.reduce((s, d) => s + d.eggsEarned, 0)}</span>
   </div>
 </div>
 

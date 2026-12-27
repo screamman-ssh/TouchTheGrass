@@ -1,6 +1,6 @@
 # Touch The Grass
 
-A tiny pixel meadow grows along the bottom of every web page as you doomscroll, so you know when to go touch the real thing. Mow it with scissors, yank patches by hand, plant flowers on the dirt line. A small readout tracks how far you have scrolled today.
+A tiny pixel meadow grows along the bottom of every web page as you doomscroll, so you know when to go touch the real thing. Mow it with scissors, yank patches by hand, and hatch meadow animals from eggs. A small readout tracks how far you have scrolled today.
 
 - **Free, no account.** Everything stays in your browser (`chrome.storage.local`); nothing is sent to a server.
 - **Browser extension** for Chrome, Edge and Firefox (Manifest V3).
@@ -15,7 +15,7 @@ apps/
   web/            Astro static site with Svelte 5 islands, deployed to GitHub Pages
   desktop/        Tauri desktop app (placeholder, not built yet)
 packages/
-  core/           State, growth, flowers, stats and reminder rules; EN/TH messages; bridge protocol
+  core/           State, growth, meadow animals & eggs, stats and reminder rules; EN/TH messages; bridge protocol
   grass-engine/   Canvas pixel-grass renderer, blade physics, sprites, Shadow DOM overlay
   ui/             Shared Svelte components and styles (popup, stats with uPlot, settings)
 scripts/          make-icons.mjs; release-version.mjs (bumps X.Y.Z, changelog, tag)
@@ -69,14 +69,14 @@ Build first (`bun run build:ext`), then:
 - **Chrome / Edge:** open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick `E:\Project\TouchTheGrass\apps\extension\.output\chrome-mv3`.
 - **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick any file inside `E:\Project\TouchTheGrass\apps\extension\.output\firefox-mv3` (for example `manifest.json`). Temporary add-ons are removed when Firefox restarts.
 
-Pin the extension, open any normal web page and start scrolling: the grass grows at the bottom, and a small readout on the toolbox shows today's scroll distance. Click the crate in the bottom-left corner for tools and seeds.
+Pin the extension, open any normal web page and start scrolling: the grass grows at the bottom, and a small readout on the toolbox shows today's scroll distance. Click the crate in the bottom-left corner for tools and eggs.
 
 ## How it works (short)
 
 - The **background service worker** is the only writer of state. An alarm ticks every 30 s. New installs grow grass as you scroll (200 m to full cover at the default Normal speed; Slow is 400 m, Fast is 100 m, or a custom number of metres). Screen time (open-browser minutes, default 40 minutes to full cover) and paused remain options; existing users keep their saved mode. Gaps longer than 3 minutes count as closed or asleep, and screen-time growth freezes.
 - **Scroll distance** is counted in every mode, across tabs, and shown in metres (or kilometres). Today's total resets at local midnight; a lifetime total is kept. You can hide the on-page readout in Settings.
-- Cutting 20% of the grass or 15 s of care counts as a **break** and earns a seed.
-- **Flowers:** 12 plots on the dirt line. A flower moves up one stage per 8 hours away. Water once a day: 1 day missed = thirsty, 2 = wilted, 3 = lost (the plot frees up).
+- Cutting 20% of the grass or 15 s of care counts as a **break** and earns an egg.
+- **Animals:** Seven tiny meadow animals (frog, chicken, duckling, rabbit, turtle, snail, hedgehog). Place an egg in the meadow and it wobbles and hatches into a wandering pixel animal that persists across reloads (up to 24 at a time). Each animal randomly wanders either behind or in front of the long grass and keeps that layer across reloads. Animals part the grass as they pass, and occasionally nibble grass tips, peck at the ground, or visit flowers. Nearby cutting or pulling makes them move away or hide briefly. Click an animal with the hand tool to return it to an unplaced egg without disturbing the grass underneath; scissors leave animals alone.
 - The **website** talks to the extension with `window.postMessage` (protocol v1). The extension's bridge script only runs on `https://screamman-ssh.github.io/TouchTheGrass/*`, and only a short allow-list of actions is accepted.
 
 ## Deploying the website (GitHub Pages)

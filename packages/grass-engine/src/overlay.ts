@@ -7,8 +7,9 @@
  * its open popup and the small cards are clickable. In care mode the canvas takes pointer events.
  */
 import {
-  FLOWER_KINDS,
-  MAX_SEEDS,
+  ANIMAL_KINDS,
+  MAX_ANIMALS,
+  MAX_EGGS,
   coverage,
   coverageWord,
   dayKey,
@@ -16,11 +17,10 @@ import {
   todayScrollPx,
   isQualifyingBreak,
   kindKey,
-  plotCssX,
-  plotStatus,
-  pickSeedKind,
-  plant,
-  totalSeeds,
+  pickAnimalKind,
+  pickupAnimal,
+  placeEgg,
+  totalEggs,
   translator,
   MINUTE,
   REWARD_AUTO_DISMISS_MS,
@@ -35,15 +35,15 @@ import {
   toolboxPosFromCss,
   toolboxSpans,
   type Action,
-  type FlowerKind,
+  type AnimalKind,
   type Tool,
   type ToolSize,
   type TtgState,
   type VisibleCountdown,
 } from '@ttg/core';
-import { createGrass, type EngineMode, type GrassEngine, type OverlayPlot } from './engine';
+import { createGrass, type EngineMode, type GrassEngine } from './engine';
 import { PIXEL } from './physics';
-import { TOOL_META, spriteDataURL, toolSprite } from './sprites';
+import { TOOL_META, animalSprite, spriteDataURL, toolSprite } from './sprites';
 
 export interface OverlayOptions {
   /** Design-token + overlay CSS, injected into the shadow root. */
@@ -84,40 +84,45 @@ export function cursorHotspotOffset(name: string, size: ToolSize): [number, numb
   return [-hs[0] * sc, -hs[1] * sc];
 }
 const urlCache = new Map<string, { src: string; w: number; h: number }>();
-function spr(name: string, frame = 0, scale = 3, kind: FlowerKind | null = null) {
-  const key = `${name}:${frame}:${scale}:${kind}`;
+function spr(name: string, frame = 0, scale = 3) {
+  const key = `tool:${name}:${frame}:${scale}`;
   let hit = urlCache.get(key);
   if (!hit) {
-    const cv = toolSprite(name, frame, { scale, kind });
+    const cv = toolSprite(name, frame, { scale });
     hit = { src: spriteDataURL(cv), w: cv.width, h: cv.height };
     urlCache.set(key, hit);
   }
   return hit;
 }
-function sprHTML(name: string, frame = 0, scale = 3, kind: FlowerKind | null = null, size?: number) {
-  const s = spr(name, frame, scale, kind);
+function sprHTML(name: string, frame = 0, scale = 3, size?: number) {
+  const s = spr(name, frame, scale);
   const w = size ?? s.w;
   const h = size ?? s.h;
   return `<img class="spr" alt="" draggable="false" src="${s.src}" width="${w}" height="${h}" style="image-rendering:pixelated">`;
+}
+function eggSpr(kind: AnimalKind, scale = 6) {
+  const key = `egg:${kind}:${scale}`;
+  let hit = urlCache.get(key);
+  if (!hit) {
+    const cv = animalSprite(kind, 'egg', { scale });
+    hit = { src: spriteDataURL(cv), w: cv.width, h: cv.height };
+    urlCache.set(key, hit);
+  }
+  return hit;
+}
+function eggHTML(kind: AnimalKind, scale = 6) {
+  const s = eggSpr(kind, scale);
+  return `<img class="spr" alt="" draggable="false" src="${s.src}" width="${s.w}" height="${s.h}" style="image-rendering:pixelated">`;
 }
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 function modeOf(s: TtgState): EngineMode {
   if (s.meta.tool !== 'off') return s.meta.tool;
-  if (s.meta.seed && (s.garden.seeds[s.meta.seed] ?? 0) > 0) return 'plant';
+  if (s.meta.egg && (s.meadow.eggs[s.meta.egg] ?? 0) > 0 && s.meadow.animals.length < MAX_ANIMALS) {
+    return 'place';
+  }
   return 'browse';
-}
-
-export function overlayPlots(s: TtgState, now = Date.now()): OverlayPlot[] {
-  const today = dayKey(now);
-  return s.garden.plots.map((p, i) => ({
-    id: p.id,
-    x: plotCssX(i, s.garden.plots.length) / PIXEL,
-    kind: p.species,
-    stage: p.stage,
-    status: plotStatus(p, today),
-  }));
 }
 
 export function mountOverlay(opts: OverlayOptions): OverlayController {
@@ -186,18 +191,12 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     pointer: 'window',
     windSpeed: state.settings.wind,
     reducedMotion: reduced,
-    plots: overlayPlots(state),
+    animals: state.meadow.animals,
     mode: modeOf(state),
     onMow: (from, to, height) => queueMow(from, to, height),
     onPull: (center, radius) => opts.onAction({ type: 'pull', center, radius }),
-    onWater: (id) => {
-      if (id != null && !wateredThisSession.has(id)) {
-        wateredThisSession.add(id);
-        opts.onAction({ type: 'water', plotId: id });
-      }
-    },
-    onPlant: (id) => {
-      if (state.meta.seed) opts.onAction({ type: 'plant', plotId: id, kind: state.meta.seed });
+    onPlaceEgg: (cssX) => {
+      if (state.meta.egg) opts.onAction({ type: 'placeEgg', kind: state.meta.egg, x: cssX });
     },
   });
   const onReduced = () => {
@@ -210,8 +209,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   let mode: EngineMode = modeOf(state);
   let rewardHiddenAt = -1;
   let reminderHidden = false;
-  const wateredThisSession = new Set<number>();
-  const pendingPlants = new Map<number, FlowerKind>();
+  // Track optimistic local egg placements until background storage confirms.
 
   function adoptLocalColumns() {
     state = {
@@ -246,7 +244,6 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     clearInterval(sessionTimer);
     opts.onAction({ type: 'careTime', ms: performance.now() - session.start, tool: state.meta.tool });
     session = null;
-    wateredThisSession.clear();
   }
 
   // ---- rendering ----
@@ -268,28 +265,30 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     if (!popOpen) return;
     pop.setAttribute('aria-label', t('box.title'));
     const tool = state.meta.tool;
-    const seed = mode === 'plant' ? state.meta.seed : null;
+    const egg = mode === 'place' ? state.meta.egg : null;
+    const meadowFull = state.meadow.animals.length >= MAX_ANIMALS;
     const tools: [Tool, string][] = [
       ['scissors', 'scissors'],
       ['hand', 'hand'],
-      ['can', 'can'],
       ['off', 'off'],
     ];
     const tiles = tools
       .map(([id, s]) => {
-        const on = id === tool && !(id === 'off' && seed);
-        return `<button type="button" class="tp-tile${on ? ' on' : ''}" aria-pressed="${on}" data-tool="${id}">${sprHTML(s, 0, 1, null, 48)}<span>${esc(t(`tool.${id}`))}</span></button>`;
+        const on = id === tool && !(id === 'off' && egg);
+        return `<button type="button" class="tp-tile${on ? ' on' : ''}" aria-pressed="${on}" data-tool="${id}">${sprHTML(s, 0, 1, 48)}<span>${esc(t(`tool.${id}`))}</span></button>`;
       })
       .join('');
-    const seeds = FLOWER_KINDS.map((k) => {
-      const n = state.garden.seeds[k] ?? 0;
-      const on = seed === k;
-      return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${n ? '' : 'disabled'} aria-pressed="${on}" data-seed="${k}">${sprHTML('seed', 0, 4, k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
+    const eggs = ANIMAL_KINDS.map((k) => {
+      const n = state.meadow.eggs[k] ?? 0;
+      const on = egg === k;
+      const disabled = !n || meadowFull;
+      return `<button type="button" class="tp-seed${on ? ' on' : ''}${n ? '' : ' is-empty'}" ${disabled ? 'disabled' : ''} aria-pressed="${on}" data-egg="${k}">${eggHTML(k)}<span class="nm">${esc(t(kindKey(k)))}</span><span class="ct${n ? '' : ' zero'}">×${n}</span></button>`;
     }).join('');
+    const hint = meadowFull ? t('box.meadowFull') : t('box.hint');
     pop.innerHTML = `<div class="tp-head"><span>${sprHTML('toolbox', 2, 3)}</span><b class="display" style="font-size:20px">${esc(t('box.title'))}</b><button type="button" class="icon-btn tp-x" aria-label="${esc(t('box.close'))}">✕</button></div>
 <div class="tp-sec"><div class="tp-label">${esc(t('box.tools'))}</div><div class="tp-tools">${tiles}</div></div>
-<div class="tp-sec"><div class="tp-label">${esc(t('box.seeds'))} · <b>${totalSeeds(state.garden)}</b> ${esc(t('box.toPlant'))}</div><div class="tp-seeds">${seeds}</div></div>
-<p class="tp-hint">${esc(t('box.hint'))}</p>`;
+<div class="tp-sec"><div class="tp-label">${esc(t('box.eggs'))} · <b>${totalEggs(state.meadow)}</b> ${esc(t('box.toPlace'))}</div><div class="tp-seeds">${eggs}</div></div>
+<p class="tp-hint">${esc(hint)}</p>`;
   }
   function renderHud() {
     const care = mode !== 'browse';
@@ -299,11 +298,8 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
     const pct = Math.min(100, Math.round((ms / 15000) * 100));
     const done = session?.awarded;
     const cov = Math.round(coverage(state.grassState.columns) * 100);
-    const name = mode === 'plant' ? t('tool.plant') : t(`tool.${mode as Tool}`);
-    const icon =
-      mode === 'plant'
-        ? sprHTML('seed', 0, 3, state.meta.seed)
-        : sprHTML(mode === 'can' ? 'can' : mode, 0, 1);
+    const name = mode === 'place' ? t('tool.place') : t(`tool.${mode as Tool}`);
+    const icon = mode === 'place' && state.meta.egg ? eggHTML(state.meta.egg) : sprHTML(mode, 0, 1);
     hud.innerHTML = `${icon}<div><div class="mode">${esc(name)}</div><div class="sub">${esc(t(`hud.${mode as 'scissors'}`))}</div></div>
 <div class="meter" role="img" aria-label="${esc(t('rem.grass', { n: cov }))}"><i style="width:${cov}%"></i></div>
 <div class="ring" style="--p:${done ? 100 : pct}%" aria-label="${esc(t('hud.break'))} ${done ? 15 : Math.floor(ms / 1000)}/15 s"><b>${done ? '✓' : Math.max(0, 15 - Math.floor(ms / 1000))}</b></div>
@@ -343,13 +339,13 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
   }
   function autoPickReward() {
     if (state.meta.pendingRewards <= 0) return;
-    if (totalSeeds(state.garden) >= MAX_SEEDS) {
+    if (totalEggs(state.meadow) >= MAX_EGGS) {
       rewardHiddenAt = state.meta.pendingRewards;
       opts.onAction({ type: 'dismissReward' });
       renderNudge();
       return;
     }
-    const kind = pickSeedKind(state.garden.seeds, Math.random());
+    const kind = pickAnimalKind(state.meadow.eggs, Math.random());
     confirmQuick = true;
     opts.onAction({ type: 'claimReward', kind, celebrate: true });
   }
@@ -381,7 +377,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
       nudge.setAttribute('aria-label', t('rew.titleKind', { kind: t(kindKey(claimed!)) }));
       const cut = lastCut ? esc(t('rew.cut', lastCut)) : '';
       nudge.innerHTML = `${closeBtn('hide-reward')}
-<div class="row"><div class="art">${sprHTML('seed', 0, 3, claimed)}</div><div><h3>${esc(t('rew.titleKind', { kind: t(kindKey(claimed!)) }))}</h3>${cut ? `<p>${cut}</p>` : ''}</div></div>
+<div class="row"><div class="art">${eggHTML(claimed!)}</div><div><h3>${esc(t('rew.titleKind', { kind: t(kindKey(claimed!)) }))}</h3>${cut ? `<p>${cut}</p>` : ''}</div></div>
 <div class="actions"><button type="button" class="btn sm" data-act="hide-reward">${esc(t('rew.keep'))}</button></div>`;
       const dwell = confirmQuick ? REWARD_CONFIRM_MS : REWARD_AUTO_DISMISS_MS;
       confirmQuick = false;
@@ -396,10 +392,10 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
       nudge.hidden = false;
       nudge.className = 'nudge reward';
       nudge.setAttribute('aria-label', t('rew.title'));
-      const full = totalSeeds(state.garden) >= MAX_SEEDS;
-      const kinds = FLOWER_KINDS.map((k) => {
+      const full = totalEggs(state.meadow) >= MAX_EGGS;
+      const kinds = ANIMAL_KINDS.map((k) => {
         const name = esc(t(kindKey(k)));
-        return `<button type="button" data-claim="${k}" title="${name}" aria-label="${name}">${sprHTML('seed', 0, 3, k)}</button>`;
+        return `<button type="button" data-claim="${k}" title="${name}" aria-label="${name}">${eggHTML(k)}</button>`;
       }).join('');
       const extra = full
         ? ''
@@ -408,7 +404,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
 <div class="kinds">${kinds}</div>
 <div class="reward-extra"><button type="button" class="linkish" data-act="always-random">${esc(t('rew.alwaysRandom'))}</button></div>`;
       nudge.innerHTML = `${closeBtn('hide-reward')}
-<div class="row"><div class="art">${sprHTML('seed', 0, 3, 'poppy')}</div><div><h3>${esc(t('rew.title'))}</h3><p>${esc(full ? t('rew.full') : t('rew.body'))}</p></div></div>
+<div class="row"><div class="art">${eggHTML('frog')}</div><div><h3>${esc(t('rew.title'))}</h3><p>${esc(full ? t('rew.full') : t('rew.body'))}</p></div></div>
 ${extra}
 <div class="actions"><button type="button" class="btn sm" data-act="surprise">${esc(t('rew.keep'))}</button></div>`;
       if (!full) startChooseClock();
@@ -421,7 +417,7 @@ ${extra}
       const cov = Math.round(coverage(state.grassState.columns) * 100);
       const mins = Math.round(state.meta.reminderOpenMs / MINUTE) || state.settings.reminderMinutes;
       nudge.innerHTML = `${closeBtn('dismiss')}
-<div class="row"><div class="art">${sprHTML('scissors', 0, 1, null, 48)}</div><div><h3>${esc(t('rem.title'))}</h3><p>${esc(t('rem.body', { n: mins }))}</p></div></div>
+<div class="row"><div class="art">${sprHTML('scissors', 0, 1, 48)}</div><div><h3>${esc(t('rem.title'))}</h3><p>${esc(t('rem.body', { n: mins }))}</p></div></div>
 <div class="meter"><i style="width:${cov}%"></i></div><div class="xs muted" style="margin:0 3px;font-weight:800;display:flex;justify-content:space-between"><span>${esc(t('rem.grass', { n: cov }))}</span><span>${esc(t('rem.next', { n: state.settings.reminderMinutes }))}</span></div>
 <div class="actions"><button type="button" class="btn sm" data-act="open">${esc(t('rem.open'))}</button><button type="button" class="btn sm secondary" data-act="snooze">${esc(t('rem.snooze'))}</button></div>`;
       return;
@@ -429,17 +425,25 @@ ${extra}
     nudge.hidden = true;
     nudge.innerHTML = '';
   }
-  let shownCursor: [string, number, FlowerKind | null] | null = null;
-  function cursorFrame(name: string, frame: number, kind: FlowerKind | null = null) {
+  let shownCursor: [string, number, AnimalKind | null] | null = null;
+  function cursorFrame(name: string, frame: number, kind: AnimalKind | null = null) {
     shownCursor = [name, frame, kind];
     const size = state.settings.toolSize;
+    if (name === 'egg' && kind) {
+      const sc = Math.max(PIXEL, cursorScaleFor('arrow', size));
+      const s = eggSpr(kind, sc);
+      cursor.innerHTML = eggHTML(kind, sc);
+      cursor.style.marginLeft = `${-Math.round(s.w / 2)}px`;
+      cursor.style.marginTop = `${-s.h}px`;
+      return;
+    }
     const [mx, my] = cursorHotspotOffset(name, size);
-    cursor.innerHTML = sprHTML(name, frame, cursorScaleFor(name, size), kind);
+    cursor.innerHTML = sprHTML(name, frame, cursorScaleFor(name, size));
     cursor.style.marginLeft = `${mx}px`;
     cursor.style.marginTop = `${my}px`;
   }
-  function cursorSprite(): [string, FlowerKind | null] {
-    if (mode === 'plant') return ['seed', state.meta.seed];
+  function cursorSprite(): [string, AnimalKind | null] {
+    if (mode === 'place' && state.meta.egg) return ['egg', state.meta.egg];
     return [mode === 'browse' ? 'arrow' : mode, null];
   }
   function applyMode() {
@@ -454,11 +458,11 @@ ${extra}
       endSession();
     } else {
       cursor.hidden = false;
-      if (changed || !cursor.innerHTML || mode === 'plant') {
+      if (changed || !cursor.innerHTML || mode === 'place') {
         const [name, kind] = cursorSprite();
         cursorFrame(name, 0, kind);
       }
-      if (mode !== 'plant') startSession();
+      if (mode !== 'place') startSession();
     }
   }
   function paintOdo() {
@@ -493,77 +497,38 @@ ${extra}
   let dragging = false;
   let prevX: number | null = null;
   let animTimer: ReturnType<typeof setTimeout> | undefined;
-  let canTimer: ReturnType<typeof setInterval> | undefined;
-  let pourTimer: ReturnType<typeof setTimeout> | undefined;
-  let pourLoop: ReturnType<typeof setInterval> | undefined;
   let pullTimer: ReturnType<typeof setTimeout> | undefined;
   function stopGesture() {
     dragging = false;
     prevX = null;
-    clearInterval(canTimer);
     clearTimeout(animTimer);
     clearTimeout(pullTimer);
-    stopPourLoop();
     pullTimer = undefined;
     flushMows();
   }
-  // Stop the held watering can's f2 <-> f3 droplet loop.
-  function stopPourLoop() {
-    clearTimeout(pourTimer);
-    clearInterval(pourLoop);
-    pourTimer = undefined;
-    pourLoop = undefined;
-  }
-  // After the pour-in [1, 2, 3] ends, alternate the two deep-tilt droplet frames while held.
-  function startPourLoop() {
-    stopPourLoop();
-    if (reduced) return;
-    pourTimer = setTimeout(() => {
-      pourTimer = undefined;
-      let frame = 3;
-      pourLoop = setInterval(() => {
-        frame = frame === 3 ? 2 : 3;
-        cursorFrame('can', frame);
-      }, 200);
-    }, 180);
-  }
-  function playFrames(
-    name: string,
-    frames: number[],
-    ms: number,
-    end?: number,
-    kind: FlowerKind | null = null,
-  ) {
+  function playFrames(name: string, frames: number[], ms: number, end?: number) {
     clearTimeout(animTimer);
     if (reduced) {
-      cursorFrame(name, end ?? frames[frames.length - 1], kind);
+      cursorFrame(name, end ?? frames[frames.length - 1]);
       return;
     }
     let i = 0;
     const next = () => {
-      cursorFrame(name, frames[i], kind);
+      cursorFrame(name, frames[i]);
       i++;
       if (i < frames.length) animTimer = setTimeout(next, ms);
-      else if (end != null) animTimer = setTimeout(() => cursorFrame(name, end, kind), ms);
+      else if (end != null) animTimer = setTimeout(() => cursorFrame(name, end), ms);
     };
     next();
   }
-  function fx(
-    cls: string,
-    name: string,
-    frame: number,
-    x: number,
-    y: number,
-    scale = 3,
-    kind: FlowerKind | null = null,
-  ) {
+  function fx(cls: string, name: string, frame: number, x: number, y: number, scale = 3) {
     if (reduced) return;
     const d = document.createElement('div');
     d.className = cls;
     d.style.left = `${x}px`;
     d.style.top = `${y}px`;
     d.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 30)}px`);
-    d.innerHTML = sprHTML(name, frame, scale, kind);
+    d.innerHTML = sprHTML(name, frame, scale);
     layer.appendChild(d);
     setTimeout(() => d.remove(), 800);
   }
@@ -581,6 +546,16 @@ ${extra}
       playFrames('scissors', [1, 2, 1, 0], 70, 0);
       canvas.setPointerCapture?.(e.pointerId);
     } else if (mode === 'hand') {
+      const pickedId = engine.pickupAnimalAt(x, y);
+      if (pickedId) {
+        playFrames('hand', [1, 2, 3], 90, 0);
+        const meadow = pickupAnimal(state.meadow, pickedId);
+        state = { ...state, meadow };
+        engine.setAnimals(state.meadow.animals);
+        renderAll();
+        opts.onAction({ type: 'pickupAnimal', id: pickedId });
+        return;
+      }
       playFrames('hand', [1, 2, 3], 110, 0);
       clearTimeout(pullTimer);
       pullTimer = setTimeout(
@@ -593,40 +568,15 @@ ${extra}
         },
         reduced ? 0 : 200,
       );
-    } else if (mode === 'can') {
-      dragging = true;
-      playFrames('can', [1, 2, 3], 90);
-      startPourLoop();
-      engine.waterAt(x, y);
-      clearInterval(canTimer);
-      canTimer = setInterval(() => {
-        engine.waterAt(lastPtr.x, lastPtr.y);
-        fx('fx-drop', 'drop', (Math.random() * 3) | 0, lastPtr.x + 18, lastPtr.y + 6, 2);
-      }, 140);
-      canvas.setPointerCapture?.(e.pointerId);
-    } else if (mode === 'plant') {
-      const id = engine.plantAt(x);
-      if (id != null && state.meta.seed) {
-        const seedKind = state.meta.seed;
-        pendingPlants.set(id, seedKind);
-        const garden = plant(state.garden, id, seedKind, Date.now(), dayKey(Date.now()));
-        const left = garden.seeds[seedKind] ?? 0;
-        state = { ...state, garden, meta: { ...state.meta, seed: left > 0 ? state.meta.seed : null } };
-        engine.setPlots(overlayPlots(state));
-        const p = overlayPlots(state).find((pp) => pp.id === id)!;
-        const px = p.x * PIXEL;
-        const d = document.createElement('div');
-        d.className = 'fx-drop';
-        d.style.cssText = `left:${px - 30}px;top:${innerHeight - 90}px;animation:none`;
-        layer.appendChild(d);
-        let f = 0;
-        const step = () => {
-          d.innerHTML = sprHTML('seedDrop', f, 5, seedKind);
-          f++;
-          if (f < 4 && !reduced) setTimeout(step, 120);
-          else setTimeout(() => d.remove(), 400);
-        };
-        step();
+    } else if (mode === 'place' && state.meta.egg) {
+      const placedX = engine.placeEggAt(x);
+      if (placedX != null) {
+        const eggKind = state.meta.egg;
+        const meadow = placeEgg(state.meadow, eggKind, placedX, Date.now());
+        const left = meadow.eggs[eggKind] ?? 0;
+        state = { ...state, meadow, meta: { ...state.meta, egg: left > 0 ? state.meta.egg : null } };
+        engine.setAnimals(state.meadow.animals);
+        renderAll();
       }
     }
   }
@@ -655,10 +605,7 @@ ${extra}
     if (!dragging) return;
     dragging = false;
     prevX = null;
-    clearInterval(canTimer);
-    stopPourLoop();
     if (mode === 'scissors') cursorFrame('scissors', 3);
-    if (mode === 'can') playFrames('can', [2, 1, 0], 80);
   }
   function onWinBlur() {
     endGesture();
@@ -823,17 +770,17 @@ ${extra}
     if (el.classList.contains('tp-x')) return setPop(false);
     const tool = el.dataset.tool as Tool | undefined;
     if (tool) {
-      state = { ...state, meta: { ...state.meta, tool, seed: tool === 'off' ? null : state.meta.seed } };
+      state = { ...state, meta: { ...state.meta, tool, egg: tool === 'off' ? null : state.meta.egg } };
       opts.onAction({ type: 'setTool', tool });
-      if (tool === 'off') opts.onAction({ type: 'setSeed', seed: null });
+      if (tool === 'off') opts.onAction({ type: 'setEgg', egg: null });
       renderAll();
       if (tool !== 'off') setPop(false);
       return;
     }
-    const seed = el.dataset.seed as FlowerKind | undefined;
-    if (seed) {
-      state = { ...state, meta: { ...state.meta, seed, tool: 'off' } };
-      opts.onAction({ type: 'setSeed', seed });
+    const egg = el.dataset.egg as AnimalKind | undefined;
+    if (egg) {
+      state = { ...state, meta: { ...state.meta, egg, tool: 'off' } };
+      opts.onAction({ type: 'setEgg', egg });
       renderAll();
       setPop(false);
     }
@@ -841,7 +788,7 @@ ${extra}
   nudge.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest('button');
     if (!el) return;
-    const claim = el.dataset.claim as FlowerKind | undefined;
+    const claim = el.dataset.claim as AnimalKind | undefined;
     if (claim) {
       opts.onAction({ type: 'claimReward', kind: claim });
       return;
@@ -851,7 +798,7 @@ ${extra}
         autoPickReward();
         return;
       case 'always-random': {
-        opts.onAction({ type: 'updateSettings', patch: { seedPick: 'random' } });
+        opts.onAction({ type: 'updateSettings', patch: { eggPick: 'random' } });
         autoPickReward();
         return;
       }
@@ -888,9 +835,9 @@ ${extra}
     }
     if (mode !== 'browse') {
       stopGesture();
-      state = { ...state, meta: { ...state.meta, tool: 'off', seed: null } };
+      state = { ...state, meta: { ...state.meta, tool: 'off', egg: null } };
       opts.onAction({ type: 'setTool', tool: 'off' });
-      opts.onAction({ type: 'setSeed', seed: null });
+      opts.onAction({ type: 'setEgg', egg: null });
       renderAll();
     } else if (!popOpen && !nudge.hidden) {
       if (state.meta.pendingRewards > 0) rewardHiddenAt = state.meta.pendingRewards;
@@ -918,7 +865,7 @@ ${extra}
     updateOdometer(next) {
       const toolChanged =
         next.meta.tool !== state.meta.tool ||
-        next.meta.seed !== state.meta.seed ||
+        next.meta.egg !== state.meta.egg ||
         next.meta.reminderDue !== state.meta.reminderDue ||
         next.meta.pendingRewards !== state.meta.pendingRewards ||
         next.meta.lastClaimedKind !== state.meta.lastClaimedKind;
@@ -936,24 +883,15 @@ ${extra}
       // stale storage echo cannot hide work already shown on this tab.
       engine.setColumns(next.grassState.columns);
       if (next.grassState.ecology !== prev.grassState.ecology) engine.setEcology(next.grassState.ecology);
-      let garden = next.garden;
-      if (pendingPlants.size) {
-        for (const [id, kind] of [...pendingPlants]) {
-          const plot = garden.plots.find((p) => p.id === id);
-          if (plot?.species) pendingPlants.delete(id);
-          else garden = plant(garden, id, kind, Date.now(), dayKey(Date.now()));
-        }
-      }
       state = {
         ...next,
-        garden,
         grassState: { ...next.grassState, columns: engine.getColumns() },
       };
       t = translator(state.settings.locale);
       if (!next.meta.reminderDue) reminderHidden = false;
       else if (!prev.meta.reminderDue) reminderHidden = false;
       engine.setWind(next.settings.wind);
-      engine.setPlots(overlayPlots(state));
+      engine.setAnimals(state.meadow.animals);
       renderAll(prev.settings.toolSize);
       if (!boxDragging && !fallRaf) applyDock();
     },

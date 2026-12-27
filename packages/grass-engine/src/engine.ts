@@ -1,12 +1,23 @@
 import {
+  ANIMAL_EGG_COLORS,
   COLUMN_CSS_PX,
   MOW_FLOOR,
   heightFromWorldY,
-  type FlowerKind,
+  type MeadowAnimal,
   type MeadowEcology,
-  type PlotStatus,
   type WindSpeed,
 } from '@ttg/core';
+import {
+  ANIMAL_MARGIN,
+  actorFrame,
+  startleActor,
+  stepActor,
+  stepPlantSpring,
+  syncActors,
+  type AnimalActor,
+  type AnimalMeadow,
+  type AnimalPlant,
+} from './animals';
 import {
   layoutBees,
   layoutBlades,
@@ -23,10 +34,11 @@ import {
   wildflowerHeadPixels,
   type RGBA,
 } from './plants';
-import { hexRgba, plantPixels } from './sprites';
+import { animalPixels, hexRgba } from './sprites';
 import { bladeProgress, hash01 } from './vary';
 
 const DIRT_H = 2;
+const LONG_GRASS_H = 8;
 const COL_WORLD = COLUMN_CSS_PX / PIXEL;
 
 const DAY = GRASS_TONES;
@@ -37,20 +49,28 @@ const BEE_BODY = hexRgba('#ffd24a');
 const BEE_STRIPE = hexRgba('#2a2418');
 const BEE_WING = hexRgba('#fff4b0');
 const DIRT = [hexRgba('#5a3a20'), hexRgba('#8a5a32')];
-const SUN = hexRgba('#ffd24a');
-const SUN_DARK = hexRgba('#e0a020');
-const WATER = hexRgba('#7eb4f0');
-const WATER_DARK = hexRgba('#3a78a0');
+const EGG_SPARK = hexRgba('#fff9e0');
+const HEART = hexRgba('#e87880');
+const SLEEP = hexRgba('#6b6258');
+const HEART_PIXELS = [
+  [-1, 2],
+  [1, 2],
+  [-1, 1],
+  [0, 1],
+  [1, 1],
+  [0, 0],
+];
+const SLEEP_PIXELS = [
+  [-1, 2],
+  [0, 2],
+  [1, 2],
+  [0, 1],
+  [-1, 0],
+  [0, 0],
+  [1, 0],
+];
 
-export type EngineMode = 'browse' | 'scissors' | 'hand' | 'can' | 'plant';
-
-export interface OverlayPlot {
-  id: number;
-  x: number;
-  kind: FlowerKind | null;
-  stage: 'seed' | 'sprout' | 'bloom';
-  status: PlotStatus;
-}
+export type EngineMode = 'browse' | 'scissors' | 'hand' | 'place';
 
 export interface GrassOptions {
   columns?: number[];
@@ -64,20 +84,19 @@ export interface GrassOptions {
   fade?: number;
   reducedMotion?: boolean;
   pointer?: 'window' | { x: number; y: number } | null;
-  plots?: OverlayPlot[];
+  animals?: MeadowAnimal[];
   mode?: EngineMode;
   still?: boolean;
   onMow?: (from: number, to: number, height: number) => void;
   onPull?: (center: number, radius: number) => void;
-  onWater?: (plotId: number | null) => void;
-  onPlant?: (plotId: number) => void;
+  onPlaceEgg?: (cssX: number) => void;
 }
 
-interface Blade extends BladeLayout {
+interface Blade extends BladeLayout, AnimalPlant {
   lean: number;
   flat: number;
 }
-interface WildFlower extends WildflowerLayout {
+interface WildFlower extends WildflowerLayout, AnimalPlant {
   lean: number;
   flat: number;
 }
@@ -102,7 +121,7 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export interface GrassEngine {
   setColumns(columns: number[]): void;
   setEcology(ecology?: MeadowEcology): void;
-  setPlots(plots: OverlayPlot[]): void;
+  setAnimals(animals: MeadowAnimal[]): void;
   setMode(mode: EngineMode): void;
   setPointer(cssX: number | null, cssY?: number): void;
   setReducedMotion(r: boolean): void;
@@ -110,9 +129,9 @@ export interface GrassEngine {
   getColumns(): number[];
   mowAt(cssX: number, cssY: number, prevCssX?: number): void;
   pullAt(cssX: number): void;
-  waterAt(cssX: number, cssY: number): number | null;
-  plantAt(cssX: number): number | null;
-  nearestPlot(cssX: number, free: boolean): OverlayPlot | null;
+  placeEggAt(cssX: number): number | null;
+  animalAt(cssX: number, cssY: number): string | null;
+  pickupAnimalAt(cssX: number, cssY: number): string | null;
   resize(): void;
   redraw(): void;
   destroy(): void;
@@ -122,7 +141,7 @@ export interface GrassEngine {
 /** Create an interactive low-res pixel grass meadow engine on a 2D canvas. */
 export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {}): GrassEngine {
   const o: Required<
-    Omit<GrassOptions, 'onMow' | 'onPull' | 'onWater' | 'onPlant' | 'pointer' | 'columns' | 'ecology'>
+    Omit<GrassOptions, 'onMow' | 'onPull' | 'onPlaceEgg' | 'pointer' | 'columns' | 'ecology'>
   > &
     GrassOptions = {
     coverage: 0.5,
@@ -133,7 +152,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     windSpeed: 'gentle',
     fade: 0.5,
     reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
-    plots: [],
+    animals: [],
     mode: 'browse',
     still: false,
     ...options,
@@ -150,9 +169,12 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   let H = 0;
   let img: ImageData;
   let px: Uint8ClampedArray;
+  let foregroundGrass = new Uint8Array(0);
+  let recordingGrass = false;
   let blades: Blade[] = [];
   let flowers: WildFlower[] = [];
   let bees: Bee[] = [];
+  let actors: AnimalActor[] = [];
   const parts: Particle[] = [];
   const scars: { x: number; r: number }[] = [];
   let tick = 0;
@@ -166,6 +188,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     x |= 0;
     y |= 0;
     if (x < 0 || y < 0 || x >= W || y >= H) return;
+    if (recordingGrass) foregroundGrass[y * W + x] = 1;
     const i = (y * W + x) << 2;
     const alpha = a ?? c[3];
     if (alpha >= 255) {
@@ -192,8 +215,33 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   }
 
   function rebuildPlants() {
-    blades = layoutBlades(W, o.seed, ecology).map((b) => ({ ...b, lean: 0, flat: 0 }));
-    flowers = layoutWildflowers(W, o.seed, o.flowerEvery, ecology).map((f) => ({ ...f, lean: 0, flat: 0 }));
+    blades = layoutBlades(W, o.seed, ecology).map((b) => ({
+      ...b,
+      lean: 0,
+      flat: 0,
+      bend: 0,
+      velocity: 0,
+      eaten: 0,
+      regrowAt: 0,
+    }));
+    flowers = layoutWildflowers(W, o.seed, o.flowerEvery, ecology).map((f) => ({
+      ...f,
+      lean: 0,
+      flat: 0,
+      bend: 0,
+      velocity: 0,
+      eaten: 0,
+      regrowAt: 0,
+    }));
+    for (const a of actors) {
+      if (a.interaction?.plant) {
+        a.interaction = undefined;
+        a.phase = 'idle';
+        a.hopY = 0;
+        a.timer = 30;
+        a.phaseTotal = 30;
+      }
+    }
   }
 
   function build() {
@@ -205,8 +253,10 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     ctx.imageSmoothingEnabled = false;
     img = ctx.createImageData(W, H);
     px = img.data;
+    foregroundGrass = new Uint8Array(W * H);
     rebuildPlants();
     bees = layoutBees(W, o.seed, o.bees);
+    actors = syncActors(actors, o.animals, W, Date.now());
   }
 
   /** Compute blade height in world px using per-blade growth curve and species scale. */
@@ -238,18 +288,49 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     return clamp(Math.max(5, raw), 5, Math.max(5, H - DIRT_H - 4));
   }
 
+  const animalMeadow: AnimalMeadow = {
+    get blades() {
+      return blades;
+    },
+    get flowers() {
+      return flowers;
+    },
+    grassHeight(plant) {
+      const b = plant as Blade;
+      return b.kind === 'moss' ? 0 : bladeH(b);
+    },
+    flowerVisible(plant) {
+      return flowerStem(plant as WildFlower) > 0;
+    },
+    onPeck(a) {
+      spawn(2, Math.round(a.x) + a.dir * 6, H - DIRT_H - 1, DIRT[1], 2, -0.25, 0.04, 10, 0.3);
+    },
+    onNibble(plant) {
+      const h = bladeH(plant as Blade) - plant.eaten;
+      spawn(1, plant.x, H - 1 - Math.min(h, 7), DAY[1].mid, 1, -0.2, 0.04, 12, 0.3);
+    },
+  };
+  const affectingAnimals: AnimalActor[] = [];
+
   function step(n = 1) {
     for (let s = 0; s < n; s++) {
       tick++;
+      affectingAnimals.length = 0;
+      for (const a of actors) {
+        if (a.hatched && (a.phase === 'move' || (a.interaction?.plant && !a.interaction.approaching)))
+          affectingAnimals.push(a);
+      }
       for (const b of blades) {
         const p = targetPose(b.x, H - bladeH(b), ptr);
         b.lean = springStep(b.lean, p.lean, reduced);
         b.flat = springStep(b.flat, p.flat, reduced);
+        stepPlantSpring(b, affectingAnimals, reduced);
       }
       for (const f of flowers) {
         const p = targetPose(f.x, H - flowerStem(f), ptr);
         f.lean = springStep(f.lean, p.lean, reduced);
         f.flat = springStep(f.flat, p.flat, reduced);
+        stepPlantSpring(f, affectingAnimals, reduced);
       }
       for (let q = parts.length - 1; q >= 0; q--) {
         const pt = parts[q];
@@ -264,40 +345,67 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
           be.x += be.vx;
           if (be.x < 4 || be.x > W - 4) be.vx *= -1;
         }
+      const now = Date.now();
+      for (const a of actors) {
+        const res = stepActor(a, W, now, reduced, Math.random, animalMeadow);
+        if (res.justHatched) {
+          const cols = ANIMAL_EGG_COLORS[a.kind];
+          spawn(5, a.x, H - DIRT_H - 2, hexRgba(cols.shell), 3, -1.6, 0.07, 16, 0.5);
+          spawn(3, a.x, H - DIRT_H - 3, EGG_SPARK, 2, -1.9, 0.06, 14, 0.5);
+        }
+      }
     }
   }
   const bump = (y: number) => (ptr ? Math.max(0, 1 - Math.abs(y - ptr.y) / 18) : 0);
   const wind = (phase: number) => (o.wind ? windAt(tick, phase, reduced, windSpeed) : 0);
 
-  function drawPlots() {
-    for (const p of o.plots) {
-      const cx = Math.round(p.x);
-      const target = o.mode === 'plant' && (p.status === 'empty' || p.status === 'lost');
-      const speck = target ? SUN_DARK : DIRT[0];
-      put(cx - 1, H - 1, speck);
-      put(cx, H - 1, target ? SUN : DIRT[0]);
-      put(cx + 1, H - 1, speck);
-      if (!p.kind || p.status === 'empty' || p.status === 'lost') continue;
-      const stage = p.status === 'wilted' ? 'wilt' : p.stage;
-      const spr = plantPixels(stage, p.kind);
+  function drawAnimals(behindGrass: boolean) {
+    for (const a of actors) {
+      if (a.behindGrass !== behindGrass) continue;
+      const spr = animalPixels(a.kind, actorFrame(a, tick));
+      const cx = Math.round(a.x) + a.wobbleX;
       const ox = cx - (spr.w >> 1);
-      const oy = H - DIRT_H - spr.h + 1;
-      const sway = stage === 'bloom' ? Math.round(wind(p.id * 1.7) * 0.6) : 0;
-      for (let y = 0; y < spr.h; y++)
+      const oy = H - DIRT_H - spr.h + 1 - a.hopY;
+      const flip = a.phase !== 'egg' && a.dir < 0;
+      for (let y = 0; y < spr.h; y++) {
         for (let x = 0; x < spr.w; x++) {
-          const c = spr.px[y * spr.w + x];
-          if (c) put(ox + x + (y < spr.h * 0.5 ? sway : 0), oy + y, c);
+          const sx = flip ? spr.w - 1 - x : x;
+          const c = spr.px[y * spr.w + sx];
+          if (!c) continue;
+          const gx = ox + x;
+          const gy = oy + y;
+          if (behindGrass && gx >= 0 && gx < W && gy >= 0 && gy < H - DIRT_H && foregroundGrass[gy * W + gx])
+            continue;
+          put(gx, gy, c);
         }
-      if (p.status === 'thirsty' || p.status === 'wilted') {
-        const ty = oy - 5;
-        put(cx, ty, WATER_DARK);
-        put(cx - 1, ty + 1, WATER_DARK);
-        put(cx, ty + 1, WATER);
-        put(cx + 1, ty + 1, WATER_DARK);
-        put(cx - 1, ty + 2, WATER_DARK);
-        put(cx, ty + 2, WATER);
-        put(cx + 1, ty + 2, WATER_DARK);
-        put(cx, ty + 3, WATER_DARK);
+      }
+      const it = a.interaction;
+      if (reduced || !it) continue;
+      const t = it.elapsed;
+      if (it.kind === 'flee') {
+        if (it.approaching) {
+          put(cx, oy - 4, DIRT[0]);
+          put(cx, oy - 3, DIRT[0]);
+          put(cx, oy - 1, DIRT[0]);
+        }
+        continue;
+      }
+      if (it.approaching) continue;
+      let effect: number[][] | undefined;
+      let color = HEART;
+      if (it.kind === 'visit' && t >= 20 && t < 145) {
+        effect = a.kind === 'hedgehog' ? SLEEP_PIXELS : HEART_PIXELS;
+        color = a.kind === 'hedgehog' ? SLEEP : HEART;
+      }
+      if (effect) {
+        const baseY = oy - 2 - (Math.floor(t / 30) % 2);
+        for (const [dx, dy] of effect) {
+          const gx = cx + dx;
+          const gy = baseY - dy;
+          if (behindGrass && gx >= 0 && gx < W && gy >= 0 && gy < H - DIRT_H && foregroundGrass[gy * W + gx])
+            continue;
+          put(gx, gy, color);
+        }
       }
     }
   }
@@ -311,6 +419,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     w: number,
     lean: number,
     flat: number,
+    bend = 0,
   ): number {
     const big = clamp(hh / (H * 0.5), 0, 1);
     const wsc = 1 + Math.min(hh, 90) / 24;
@@ -324,7 +433,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
         side * Math.round(t * t * curve) +
         Math.round(w * Math.pow(t, 1.5) * wsc) +
         Math.round(lean * bp) +
-        Math.round(away * flat * 2.6 * bp);
+        Math.round(away * flat * 2.6 * bp) +
+        Math.round(bend * t);
       tipX = x0 + off;
       let c = k < 2 ? ROOT : t < 0.34 ? cols.base : hh - k <= 2 ? cols.tip : cols.mid;
       if (hh - k <= 2 && hh > 5) c = cols.tip;
@@ -334,7 +444,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   }
 
   function drawBlade(b: Blade) {
-    const hh = bladeH(b);
+    const fullH = bladeH(b);
+    const hh = b.eaten > 0 && fullH > 3 ? Math.max(3, fullH - b.eaten) : fullH;
     if (!hh) return;
     const cols = DAY[b.tone % DAY.length];
 
@@ -351,18 +462,28 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     const w = wind(b.phase);
 
     if (b.kind === 'fescue') {
-      drawStalk(b.x, hh, 0, 0.3, cols, w, b.lean, b.flat);
+      drawStalk(b.x, hh, 0, 0.3, cols, w, b.lean, b.flat, b.bend);
       if (hh > 3) {
-        drawStalk(b.x, Math.max(3, hh - 1), -1, b.curve + 0.8, cols, w, b.lean, b.flat);
-        drawStalk(b.x, Math.max(3, hh - 2), 1, b.curve + 0.8, cols, w, b.lean, b.flat);
+        drawStalk(b.x, Math.max(3, hh - 1), -1, b.curve + 0.8, cols, w, b.lean, b.flat, b.bend);
+        drawStalk(b.x, Math.max(3, hh - 2), 1, b.curve + 0.8, cols, w, b.lean, b.flat, b.bend);
       }
       return;
     }
 
     if (b.kind === 'sedge') {
-      drawStalk(b.x, hh, b.side, b.curve, cols, w, b.lean, b.flat);
+      drawStalk(b.x, hh, b.side, b.curve, cols, w, b.lean, b.flat, b.bend);
       if (hh > 5) {
-        drawStalk(b.x, Math.max(4, Math.round(hh * 0.78)), -b.side, b.curve * 0.85, cols, w, b.lean, b.flat);
+        drawStalk(
+          b.x,
+          Math.max(4, Math.round(hh * 0.78)),
+          -b.side,
+          b.curve * 0.85,
+          cols,
+          w,
+          b.lean,
+          b.flat,
+          b.bend,
+        );
       }
       return;
     }
@@ -379,7 +500,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
           b.side * Math.round(t * t * b.curve) +
           Math.round(w * Math.pow(t, 1.5) * wsc) +
           Math.round(b.lean * bp) +
-          Math.round(away * b.flat * 2.6 * bp);
+          Math.round(away * b.flat * 2.6 * bp) +
+          Math.round(b.bend * t);
         const cx = b.x + off;
         const alpha = 255 * (1 - o.fade * Math.pow(t, 1.2) * big);
         put(cx, y, k < 2 ? ROOT : t > 0.75 ? cols.tip : cols.base, alpha);
@@ -395,16 +517,16 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       return;
     }
 
-    const tipX = drawStalk(b.x, hh, b.side, b.curve, cols, w, b.lean, b.flat);
-    if (b.kind === 'reed' && hh >= 14) {
+    const tipX = drawStalk(b.x, hh, b.side, b.curve, cols, w, b.lean, b.flat, b.bend);
+    if (b.kind === 'reed' && fullH >= 14) {
       const top = grassTopPixels('reed', b.side);
       const hy = H - 1 - hh + 2;
       for (const pxOff of top) put(tipX + pxOff.dx, hy + pxOff.dy, pxOff.c);
-    } else if (b.kind === 'foxtail' && hh >= 8) {
+    } else if (b.kind === 'foxtail' && fullH >= 8) {
       const top = grassTopPixels('foxtail', b.side);
       const hy = H - 1 - hh + 1;
       for (const pxOff of top) put(tipX + pxOff.dx, hy + pxOff.dy, pxOff.c);
-    } else if (b.kind === 'wildOats' && hh >= 10) {
+    } else if (b.kind === 'wildOats' && fullH >= 10) {
       const top = grassTopPixels('wildOats', b.side);
       const hy = H - 1 - hh + 1;
       for (const pxOff of top) put(tipX + pxOff.dx, hy + pxOff.dy, pxOff.c);
@@ -427,6 +549,7 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
         f.side * Math.round(tt * tt * recipe.curve * f.curve) +
         Math.round(w2 * Math.pow(tt, 1.5) * (1 + st / 24)) +
         Math.round(f.lean * bp) +
+        Math.round(f.bend * tt) +
         (f.lean ? Math.round(Math.sign(f.lean) * f.flat * 2.6 * bp) : 0);
       lastX = f.x + off;
       put(lastX, yy, k < 2 ? ROOT : tt > 0.7 ? STEM_TIP : STEM);
@@ -454,10 +577,21 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
 
   function draw() {
     px.fill(0);
-    for (const b of blades) drawBlade(b);
+    foregroundGrass.fill(0);
+    const hasBackgroundAnimals = actors.some((a) => a.behindGrass);
+    for (const b of blades) {
+      recordingGrass =
+        hasBackgroundAnimals &&
+        b.kind !== 'moss' &&
+        bladeH(b) >= LONG_GRASS_H &&
+        hash01(b.x, o.seed + 211) < 0.5;
+      drawBlade(b);
+    }
+    recordingGrass = false;
     for (const f of flowers) drawFlower(f);
     drawDirt();
-    drawPlots();
+    drawAnimals(true);
+    drawAnimals(false);
     for (const be of bees) {
       const by = H * be.base + (reduced ? 0 : Math.sin(tick * 0.06 + be.phase) * 3);
       if (colH(be.x) < 0.25) continue;
@@ -522,6 +656,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
   function needsFrames() {
     if (o.still) return parts.length > 0;
     if (!reduced && o.wind && windSpeed !== 'off') return true;
+    if (!reduced && actors.length > 0) return true;
+    if (actors.some((a) => !a.hatched)) return true;
     if (parts.length) return true;
     return blades.some((b) => b.lean !== 0 || b.flat !== 0) || ptr !== null;
   }
@@ -561,13 +697,23 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     }, 80);
   }
 
-  function spawn(n: number, x: number, y: number, c: RGBA, spread: number, vy: number, g: number, life = 24) {
+  function spawn(
+    n: number,
+    x: number,
+    y: number,
+    c: RGBA,
+    spread: number,
+    vy: number,
+    g: number,
+    life = 24,
+    speed = 1,
+  ) {
     for (let i = 0; i < n; i++)
       parts.push({
         x: x + (Math.random() - 0.5) * spread,
         y,
-        vx: (Math.random() - 0.5) * 0.8,
-        vy: vy + Math.random() * -0.6,
+        vx: (Math.random() - 0.5) * 0.8 * speed,
+        vy: (vy + Math.random() * -0.6) * speed,
         g,
         c,
         life,
@@ -581,10 +727,36 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     const a = clamp(Math.floor(Math.min(fromCss, toCss) / COLUMN_CSS_PX), 0, n - 1);
     const b = clamp(Math.floor(Math.max(fromCss, toCss) / COLUMN_CSS_PX), 0, n - 1);
     columns = columns.slice();
+    let changed = false;
     for (let i = a; i <= b; i++) {
       const next = Math.min(columns[i], value);
-      if (next < columns[i]) dirty[i] = 1;
+      if (next < columns[i]) {
+        dirty[i] = 1;
+        changed = true;
+      }
       columns[i] = next;
+    }
+    if (changed) {
+      for (const blade of blades) {
+        if (blade.x >= fromCss / PIXEL && blade.x <= toCss / PIXEL) {
+          blade.eaten = 0;
+          blade.regrowAt = 0;
+        }
+      }
+      const source = (fromCss + toCss) / 2 / PIXEL;
+      for (const actor of actors) {
+        startleActor(actor, fromCss / PIXEL, toCss / PIXEL, source, W, reduced);
+      }
+      for (const actor of actors) {
+        const it = actor.interaction;
+        if (it?.plant && it.plant.x >= fromCss / PIXEL && it.plant.x <= toCss / PIXEL) {
+          actor.interaction = undefined;
+          actor.phase = 'idle';
+          actor.hopY = 0;
+          actor.timer = 30;
+          actor.phaseTotal = 30;
+        }
+      }
     }
     start();
     draw();
@@ -626,10 +798,11 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     getColumns() {
       return columns.slice();
     },
-    setPlots(p) {
-      o.plots = p;
+    setAnimals(list) {
+      o.animals = list;
+      if (W > 0) actors = syncActors(actors, list, W, Date.now());
       start();
-      if (o.still) draw();
+      if (o.still || reduced) draw();
     },
     setMode(m) {
       o.mode = m;
@@ -638,6 +811,10 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     setPointer,
     setReducedMotion(r) {
       reduced = r;
+      if (r) {
+        step(1);
+        draw();
+      }
       start();
     },
     setWind(w) {
@@ -672,46 +849,43 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
       setLocalColumnsCss(cssX - r * PIXEL, cssX + r * PIXEL, 0);
       o.onPull?.(cssX, r * PIXEL);
     },
-    waterAt(cssX, cssY) {
-      const x = cssX / PIXEL;
-      const y = cssY / PIXEL;
-      for (let i = 0; i < 3; i++)
-        parts.push({
-          x: x + 3 + Math.random() * 3,
-          y: y + 1,
-          vx: 0.15,
-          vy: 0.3,
-          g: 0.12,
-          c: WATER,
-          life: 40,
-        });
-      start();
-      const p = api.nearestPlot(cssX, false);
-      const id = p && p.kind && p.status !== 'lost' && p.status !== 'empty' ? p.id : null;
-      o.onWater?.(id);
-      return id;
+    placeEggAt(cssX) {
+      if (W <= 0) return null;
+      const pad = ANIMAL_MARGIN * PIXEL;
+      const maxCss = Math.max(pad, W * PIXEL - pad);
+      const clamped = clamp(Math.round(cssX), pad, maxCss);
+      spawn(4, clamped / PIXEL, H - 3, EGG_SPARK, 2, -1.1, 0.06, 12, 0.5);
+      o.onPlaceEgg?.(clamped);
+      return clamped;
     },
-    plantAt(cssX) {
-      const p = api.nearestPlot(cssX, true);
-      if (!p) return null;
-      spawn(4, p.x, H - 3, DIRT[1], 3, -1.2, 0.14, 16);
-      o.onPlant?.(p.id);
-      return p.id;
-    },
-    nearestPlot(cssX, free) {
-      const x = cssX / PIXEL;
-      let best: OverlayPlot | null = null;
-      let bd = Infinity;
-      for (const p of o.plots) {
-        const isFree = p.status === 'empty' || p.status === 'lost';
-        if (free !== isFree) continue;
-        const d = Math.abs(p.x - x);
-        if (d < bd) {
-          bd = d;
-          best = p;
+    animalAt(cssX, cssY) {
+      if (W <= 0 || H <= 0) return null;
+      const r = canvas.getBoundingClientRect();
+      const wx = (cssX - r.left) / PIXEL;
+      const wy = (cssY - r.top) / PIXEL;
+      let nearby: string | null = null;
+      const topFirst = actors
+        .slice()
+        .reverse()
+        .sort((a, b) => Number(a.behindGrass) - Number(b.behindGrass));
+      for (const a of topFirst) {
+        const spr = animalPixels(a.kind, actorFrame(a, tick));
+        const cx = Math.round(a.x) + a.wobbleX;
+        const ox = cx - (spr.w >> 1);
+        const oy = H - DIRT_H - spr.h + 1 - a.hopY;
+        if (wx >= ox && wx < ox + spr.w && wy >= oy && wy < oy + spr.h) return a.id;
+        if (!nearby && wx >= ox - 2 && wx < ox + spr.w + 2 && wy >= oy - 2 && wy < oy + spr.h + 2) {
+          nearby = a.id;
         }
       }
-      return best && bd <= 9 ? best : null;
+      return nearby;
+    },
+    pickupAnimalAt(cssX, cssY) {
+      const id = api.animalAt(cssX, cssY);
+      if (!id) return null;
+      const a = actors.find((item) => item.id === id);
+      if (a) spawn(4, a.x, H - DIRT_H - 2, EGG_SPARK, 2, -1.2, 0.06, 12, 0.5);
+      return id;
     },
     resize: onResize,
     redraw() {
