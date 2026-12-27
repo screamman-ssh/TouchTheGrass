@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { initialEcology } from '@ttg/core';
 import { createGrass, type GrassEngine } from './engine';
 
 function installDomStubs() {
@@ -108,6 +109,21 @@ describe('synchronous local mowing', () => {
     expect(after.some((h) => h === 0)).toBe(true);
     engine.setColumns(Array.from({ length: 64 }, () => 0.8));
     expect(engine.getColumns().some((h) => h === 0)).toBe(true);
+    engine.destroy();
+  });
+});
+
+describe('ecology updates in engine', () => {
+  installDomStubs();
+
+  it('setEcology rebuilds plants without losing height columns', () => {
+    const columns = Array.from({ length: 64 }, () => 0.75);
+    const engine = engineWith(columns);
+    const eco1 = initialEcology(11, 1000);
+    const eco2 = { ...eco1, steps: 1, regrowth: eco1.regrowth.map((r, i) => (i === 0 ? 1 : r)) };
+    engine.setEcology(eco1);
+    engine.setEcology(eco2);
+    expect(engine.getColumns()).toEqual(columns);
     engine.destroy();
   });
 });

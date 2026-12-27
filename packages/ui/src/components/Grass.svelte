@@ -1,12 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { WindSpeed } from '@ttg/core';
+  import type { MeadowEcology, WindSpeed } from '@ttg/core';
   import { createGrass, type GrassEngine, type OverlayPlot } from '@ttg/grass-engine';
 
   interface Props {
     columns?: number[];
     coverage?: number;
     seed?: number;
+    ecology?: MeadowEcology;
     fade?: number;
     flowerEvery?: number;
     bees?: number;
@@ -20,6 +21,7 @@
     columns,
     coverage = 0.5,
     seed = 11,
+    ecology,
     fade = 0.35,
     flowerEvery = 24,
     bees = 1,
@@ -37,6 +39,7 @@
     engine = createGrass(canvas, {
       columns: columns ?? new Array(64).fill(coverage),
       seed,
+      ecology,
       fade,
       flowerEvery,
       bees,
@@ -51,6 +54,9 @@
   $effect(() => {
     const c = columns ?? new Array(64).fill(coverage);
     engine?.setColumns(c);
+  });
+  $effect(() => {
+    engine?.setEcology(ecology);
   });
   $effect(() => {
     engine?.setWind(wind);

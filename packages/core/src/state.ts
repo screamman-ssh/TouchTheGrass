@@ -11,6 +11,7 @@ import {
   type FlowerKind,
 } from './constants';
 import { addDays, dayKey, daysBetween } from './dates';
+import { disturbEcology, initialEcology, normalizeEcology, spreadEcology } from './ecology';
 import {
   advanceFlowers,
   applyNeglect,
@@ -90,7 +91,12 @@ export function meadowSeedFrom(now: number): number {
 export function defaultState(now: number, lang?: string): TtgState {
   return {
     settings: defaultSettings(lang),
-    grassState: { columns: emptyColumns(), updatedAt: now, seed: meadowSeedFrom(now) },
+    grassState: {
+      columns: emptyColumns(),
+      updatedAt: now,
+      seed: meadowSeedFrom(now),
+      ecology: initialEcology(meadowSeedFrom(now), now),
+    },
     garden: emptyGarden(),
     statsDaily: {},
     meta: {
@@ -124,15 +130,19 @@ export function normalize(raw: Partial<TtgState> | undefined, now: number, lang?
   }));
   return {
     settings: sanitizeSettings({ ...d.settings, ...(raw.settings ?? {}) }),
-    grassState: {
-      ...d.grassState,
-      ...(raw.grassState ?? {}),
-      columns: resample(raw.grassState?.columns ?? d.grassState.columns, GRASS_COLUMNS),
-      seed:
+    grassState: (() => {
+      const seed =
         typeof raw.grassState?.seed === 'number' && Number.isFinite(raw.grassState.seed)
           ? raw.grassState.seed >>> 0
-          : meadowSeedFrom(raw.meta?.installedAt ?? now),
-    },
+          : meadowSeedFrom(raw.meta?.installedAt ?? now);
+      return {
+        ...d.grassState,
+        ...(raw.grassState ?? {}),
+        columns: resample(raw.grassState?.columns ?? d.grassState.columns, GRASS_COLUMNS),
+        seed,
+        ecology: normalizeEcology(raw.grassState?.ecology, seed, now),
+      };
+    })(),
     garden,
     statsDaily: Object.fromEntries(
       Object.entries(raw.statsDaily ?? {}).map(([k, day]) => [k, { ...emptyDay(k), ...day, date: k }]),
@@ -188,12 +198,18 @@ export function tick(s: TtgState, now: number, browserJustStarted = false): TtgS
 
   const next: TtgState = { ...s, meta: { ...s.meta, lastTickAt: now } };
   if (openMs > 0) {
+    const baseEcology = s.grassState.ecology ?? initialEcology(s.grassState.seed, now);
     if (s.settings.growthMode === 'screentime') {
+      const columns = growColumns(s.grassState.columns, openMs, s.settings.growthMinutesToFull);
       next.grassState = {
         ...s.grassState,
-        columns: growColumns(s.grassState.columns, openMs, s.settings.growthMinutesToFull),
+        columns,
+        ecology: spreadEcology(baseEcology, columns, s.grassState.seed, now),
         updatedAt: now,
       };
+    } else if (s.settings.growthMode === 'scrolling') {
+      const ecology = spreadEcology(baseEcology, s.grassState.columns, s.grassState.seed, now);
+      if (ecology !== baseEcology) next.grassState = { ...s.grassState, ecology };
     }
     next.statsDaily = bumpDay(next.statsDaily, today, { browserMinutes: openMs / MINUTE });
     const reminderOpenMs = s.meta.reminderOpenMs + openMs;
@@ -258,22 +274,44 @@ export function reduce(s: TtgState, a: Action, now: number): TtgState {
       return { ...s, meta: { ...s.meta, tool: a.tool, seed: a.tool === 'off' ? s.meta.seed : null } };
     case 'setSeed':
       return { ...s, meta: { ...s.meta, seed: a.seed, tool: a.seed ? 'off' : s.meta.tool } };
-    case 'mow':
+    case 'mow': {
+      const columns = mowRangeCss(s.grassState.columns, a.from, a.to, a.height);
+      const base = s.grassState.ecology ?? initialEcology(s.grassState.seed, now);
       return {
         ...s,
-        grassState: { ...s.grassState, columns: mowRangeCss(s.grassState.columns, a.from, a.to, a.height) },
+        grassState: {
+          ...s.grassState,
+          columns,
+          ecology: disturbEcology(base, s.grassState.columns, columns, s.grassState.seed),
+        },
       };
+    }
     case 'mowBatch': {
       let columns = s.grassState.columns;
       for (const cut of a.cuts) columns = mowRangeCss(columns, cut.from, cut.to, cut.height);
-      return { ...s, grassState: { ...s.grassState, columns } };
-    }
-    case 'pull':
+      const base = s.grassState.ecology ?? initialEcology(s.grassState.seed, now);
       return {
         ...s,
-        grassState: { ...s.grassState, columns: pullPatchCss(s.grassState.columns, a.center, a.radius) },
+        grassState: {
+          ...s.grassState,
+          columns,
+          ecology: disturbEcology(base, s.grassState.columns, columns, s.grassState.seed),
+        },
+      };
+    }
+    case 'pull': {
+      const columns = pullPatchCss(s.grassState.columns, a.center, a.radius);
+      const base = s.grassState.ecology ?? initialEcology(s.grassState.seed, now);
+      return {
+        ...s,
+        grassState: {
+          ...s.grassState,
+          columns,
+          ecology: disturbEcology(base, s.grassState.columns, columns, s.grassState.seed),
+        },
         statsDaily: bumpDay(s.statsDaily, today, { pullCount: 1 }),
       };
+    }
     case 'scroll': {
       const dy = Math.abs(a.dy);
       if (!(dy > 0)) return s;
