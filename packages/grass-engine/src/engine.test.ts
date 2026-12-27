@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ANIMAL_KINDS, initialEcology, type MeadowAnimal } from '@ttg/core';
 import { syncActors } from './animals';
 import { createGrass, type GrassEngine } from './engine';
@@ -445,5 +445,105 @@ describe('fixed-timestep loop and rAF safety', () => {
     engine.setEcology(JSON.parse(JSON.stringify(eco)));
     expect(draws).toBe(0);
     engine.destroy();
+  });
+
+  function timingHarness(idle: boolean) {
+    const raf = withManualRaf();
+    let steps = 0;
+    let draws = 0;
+    const wallTime = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => {
+      steps++;
+      return wallTime;
+    });
+    const perf = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const canvas = fakeCanvas(160, 100);
+    const ctx = canvas.getContext('2d')!;
+    ctx.putImageData = () => {
+      draws++;
+    };
+    canvas.getContext = (() => ctx) as unknown as HTMLCanvasElement['getContext'];
+    const engine = createGrass(canvas, { coverage: 0.5, still: false, pointer: null, wind: true });
+
+    return {
+      frame(ts: number) {
+        if (!idle) {
+          perf.mockReturnValue(ts);
+          engine.setPointer(null);
+        }
+        steps = 0;
+        draws = 0;
+        raf.flush(ts);
+        expect(draws).toBe(steps > 0 ? 1 : 0);
+        return steps;
+      },
+      close() {
+        engine.destroy();
+        clock.mockRestore();
+        perf.mockRestore();
+        raf.restore();
+      },
+    };
+  }
+
+  describe.each([false, true])('stable frame cadence (idle: %s)', (idle) => {
+    it.each([30, 60, 75, 120, 144])('keeps consistent speed and cadence at %i Hz', (hz) => {
+      for (const mode of ['exact', 'below', 'above', 'alternating', 'random'] as const) {
+        const h = timingHarness(idle);
+        try {
+          const start = 10_000;
+          h.frame(start);
+          let seed = 7;
+          const sequence: number[] = [];
+          for (let i = 1; i <= hz * 3; i++) {
+            seed = (seed * 16807) % 2147483647;
+            const jitter =
+              mode === 'below'
+                ? -0.000001
+                : mode === 'above'
+                  ? 0.000001
+                  : mode === 'alternating'
+                    ? i % 2 === 1
+                      ? -0.3
+                      : 0.3
+                    : mode === 'random'
+                      ? (seed / 2147483647) * 2 - 1
+                      : 0;
+            sequence.push(h.frame(start + (i * 1000) / hz + jitter));
+          }
+          const total = sequence.reduce((sum, n) => sum + n, 0);
+          expect(Math.abs(total - 180)).toBeLessThanOrEqual(1);
+          if (hz === 30) {
+            expect(sequence).toEqual(Array(sequence.length).fill(2));
+          } else if (hz === 60) {
+            expect(sequence).toEqual(sequence.map((_, i) => (idle ? (i % 2 === 1 ? 2 : 0) : 1)));
+          } else if (idle) {
+            expect(sequence.every((n) => n === 0 || n === 2)).toBe(true);
+            expect(sequence.filter((n) => n > 0)).toHaveLength(90);
+          } else {
+            expect(sequence.every((n) => n === 0 || n === 1)).toBe(true);
+          }
+        } finally {
+          h.close();
+        }
+      }
+    });
+
+    it('waits until the next frame is due and preserves early-frame time debt', () => {
+      const h = timingHarness(idle);
+      try {
+        const interval = (1000 / 60) * (idle ? 2 : 1);
+        const expected = idle ? 2 : 1;
+        let ts = 10_000;
+        expect(h.frame(ts)).toBe(0);
+        expect(h.frame((ts += interval - 3))).toBe(0);
+        expect(h.frame((ts += 2))).toBe(expected);
+        expect(h.frame(ts)).toBe(0);
+        expect(h.frame((ts += 2))).toBe(0);
+        expect(h.frame((ts += interval - 1))).toBe(expected);
+      } finally {
+        h.close();
+      }
+    });
   });
 });

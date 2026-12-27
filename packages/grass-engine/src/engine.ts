@@ -42,6 +42,7 @@ const LONG_GRASS_H = 8;
 const COL_WORLD = COLUMN_CSS_PX / PIXEL;
 const STEP_MS = 1000 / 60;
 const IDLE_DRAW_MS = STEP_MS * 2;
+const FRAME_TOLERANCE_MS = 2;
 const MAX_FRAME_DT = 100;
 const MAX_STEPS = 4;
 
@@ -714,8 +715,8 @@ export function createGrass(canvas: HTMLCanvasElement, options: GrassOptions = {
     const minDraw = idle ? IDLE_DRAW_MS : STEP_MS;
     inFrame = true;
     try {
-      if (acc >= minDraw) {
-        const steps = Math.min(MAX_STEPS, Math.floor(acc / STEP_MS));
+      if (acc + FRAME_TOLERANCE_MS >= minDraw) {
+        const steps = Math.min(MAX_STEPS, Math.floor((acc + FRAME_TOLERANCE_MS) / STEP_MS));
         acc = Math.min(acc - steps * STEP_MS, STEP_MS);
         step(steps);
         draw();
