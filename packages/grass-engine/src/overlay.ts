@@ -338,7 +338,7 @@ export function mountOverlay(opts: OverlayOptions): OverlayController {
           .join('')}</div></div>`
       : '';
     const hint = meadowFull ? t('box.meadowFull') : t('box.hint');
-    pop.innerHTML = `<div class="tp-head"><span>${sprHTML('toolbox', 2, 3)}</span><b class="display" style="font-size:20px">${esc(t('box.title'))}</b><button type="button" class="icon-btn tp-x" aria-label="${esc(t('box.close'))}">✕</button></div>
+    pop.innerHTML = `<div class="tp-head"><span>${sprHTML('toolbox', 2, 3)}</span><b class="display" style="font-size:20px">${esc(t('box.title'))}</b><button type="button" class="icon-btn tp-x" aria-label="${esc(t('box.close'))}"><span class="x-mark" aria-hidden="true"></span></button></div>
 <div class="tp-sec"><div class="tp-label">${esc(t('box.tools'))}</div><div class="tp-tools">${tiles}</div></div>
 <div class="tp-sec"><div class="tp-label">${esc(t('box.eggs'))} · <b>${totalEggs(state.meadow)}</b> ${esc(t('box.toPlace'))}</div><div class="tp-seeds">${eggs}</div></div>
 ${animalsSec}
@@ -376,7 +376,6 @@ ${animalsSec}
     }
   }
   function closeBtn(act: string): string {
-    // CSS-drawn mark: the ✕ glyph is missing in Pixelify, which left an empty square.
     return `<button type="button" class="icon-btn x" data-act="${act}" aria-label="${esc(t('rem.dismiss'))}"><span class="x-mark" aria-hidden="true"></span></button>`;
   }
   function tabVisible(): boolean {

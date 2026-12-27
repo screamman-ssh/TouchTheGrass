@@ -419,3 +419,60 @@ describe('permanent individual animal removal in toolbox', () => {
     expect(pop.querySelector('[data-remove-cancel="1"]')?.textContent).toBe('ยกเลิก');
   });
 });
+
+describe('close buttons', () => {
+  it('shows a pixel cross that closes the toolbox', () => {
+    const { ov } = mount('off');
+    ov.openToolbox();
+    const pop = ov.root.querySelector('.toolbox-pop') as HTMLElement;
+    const close = pop.querySelector('.tp-x') as HTMLButtonElement;
+    expect(close.getAttribute('aria-label')).toBe('Close toolbox');
+    expect(close.textContent).toBe('');
+    const mark = close.querySelector('.x-mark') as HTMLElement;
+    expect(mark.getAttribute('aria-hidden')).toBe('true');
+    mark.dispatchEvent(new win.Event('click', { bubbles: true }));
+    expect(pop.hidden).toBe(true);
+  });
+
+  it.each(['choose', 'claimed', 'reminder'] as const)(
+    'shows a pixel cross that closes the %s card',
+    (kind) => {
+      const s = stateWith('off');
+      if (kind === 'choose') s.meta.pendingRewards = 1;
+      if (kind === 'claimed') s.meta.lastClaimedKind = 'frog';
+      if (kind === 'reminder') s.meta.reminderDue = true;
+      let current = s;
+      const ov: OverlayController = mountOverlay({
+        css: '',
+        state: s,
+        reducedMotion: true,
+        openShadow: true,
+        onAction: (a) => {
+          current = reduce(current, a, Date.now());
+          ov.update(current);
+        },
+      });
+      mounted.push(ov);
+      const nudge = ov.root.querySelector('.nudge') as HTMLElement;
+      expect(nudge.hidden).toBe(false);
+      const close = nudge.querySelector('.x') as HTMLButtonElement;
+      expect(close.getAttribute('aria-label')).toBe('Dismiss');
+      expect(close.textContent).toBe('');
+      const mark = close.querySelector('.x-mark') as HTMLElement;
+      expect(mark.getAttribute('aria-hidden')).toBe('true');
+      mark.dispatchEvent(new win.Event('click', { bubbles: true }));
+      expect(nudge.hidden).toBe(true);
+    },
+  );
+});
+
+describe('toolbox tool selection', () => {
+  it('lets the user choose scissors, hand, and off', () => {
+    const { ov, actions } = mount('off', true);
+    for (const tool of ['scissors', 'hand', 'off'] as const) {
+      ov.openToolbox();
+      (ov.root.querySelector('[data-tool="' + tool + '"]') as HTMLButtonElement).click();
+      expect(actions.filter((a) => a.type === 'setTool').at(-1)).toEqual({ type: 'setTool', tool });
+    }
+  });
+});

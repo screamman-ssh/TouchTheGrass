@@ -307,7 +307,8 @@
               type="button"
               class="icon-btn"
               aria-label="{t('set.remove')} {h}"
-              onclick={() => dispatch({ type: 'setExcluded', host: h, excluded: false })}>✕</button
+              onclick={() => dispatch({ type: 'setExcluded', host: h, excluded: false })}
+              ><span class="x-mark" aria-hidden="true"></span></button
             >
           </li>
         {/each}

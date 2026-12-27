@@ -69,7 +69,7 @@ Build first (`bun run build:ext`), then:
 - **Chrome / Edge:** open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click **Load unpacked** and pick `E:\Project\TouchTheGrass\apps\extension\.output\chrome-mv3`.
 - **Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick any file inside `E:\Project\TouchTheGrass\apps\extension\.output\firefox-mv3` (for example `manifest.json`). Temporary add-ons are removed when Firefox restarts.
 
-Pin the extension, open any normal web page and start scrolling: the grass grows at the bottom, and a small readout on the toolbox shows today's scroll distance. Click the crate in the bottom-left corner for tools and eggs.
+Pin the extension, open any normal web page and start scrolling: the grass grows at the bottom, and a small readout on the toolbox shows today's scroll distance. Click the crate in the bottom-left corner to choose Off, Scissors, or Hand, and to place eggs. The toolbar popup lets you change the tool size.
 
 ## How it works (short)
 
