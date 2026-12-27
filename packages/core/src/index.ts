@@ -10,3 +10,4 @@ export * from './i18n';
 export * from './toolbox';
 export * from './reward-countdown';
 export * from './scroll-distance';
+export * from './ecology';

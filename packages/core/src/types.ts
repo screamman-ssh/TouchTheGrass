@@ -56,6 +56,19 @@ export interface Settings {
   toolSize: ToolSize;
 }
 
+export interface MeadowEcology {
+  /** Dominant wildflower species index per ecological patch. */
+  flowerSpecies: number[];
+  /** Dominant secondary grass species index per ecological patch. */
+  grassSpecies: number[];
+  /** Disturbance counter per patch, incremented when cut or pulled low. */
+  regrowth: number[];
+  /** Number of ecological spread steps applied so far. */
+  steps: number;
+  /** Epoch ms of the last ecological spread step. */
+  lastSpreadAt: number;
+}
+
 export interface GrassState {
   /** Height field, 0..1 per column. Column 0 is the left edge of the screen. */
   columns: number[];
@@ -63,6 +76,8 @@ export interface GrassState {
   updatedAt: number;
   /** Meadow layout seed. Blade placement and wildflowers hash this with world-x so every tab agrees. */
   seed: number;
+  /** Per-patch ecological state for gentle wild species spreading and regrowth. */
+  ecology?: MeadowEcology;
 }
 
 export type FlowerStage = 'seed' | 'sprout' | 'bloom';
